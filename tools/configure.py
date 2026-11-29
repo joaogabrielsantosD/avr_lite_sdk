@@ -15,6 +15,7 @@ Usage:
 """
 import argparse
 import glob
+import json
 import os
 import subprocess
 import sys
@@ -23,6 +24,8 @@ import time
 TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS_DIR)              # project root
 BOARD_MK = os.path.join(ROOT, "board.mk")
+VSCODE_DIR = os.path.join(ROOT, ".vscode")
+VSCODE_CPP = os.path.join(VSCODE_DIR, "c_cpp_properties.json")
 
 # ------------------------------------------------------------------- data
 CHIPS = {
@@ -81,6 +84,15 @@ ALIASES = {
     "atmega328p-old": "nano-old",
 }
 
+# avr-gcc __AVR_<Device>__ macro name for each MCU
+AVR_DEFINES = {
+    "atmega328p": "__AVR_ATmega328P__",
+    "atmega328":  "__AVR_ATmega328__",
+    "atmega2560": "__AVR_ATmega2560__",
+    "atmega32u4": "__AVR_ATmega32U4__",
+    "attiny85":   "__AVR_ATtiny85__",
+}
+
 
 # --------------------------------------------------------------- utilities
 def fmt_mem(n):
@@ -113,6 +125,60 @@ def board_define(st):
     if st["mode"] == "board" and st["board"]:
         return "BOARD_" + st["board"].upper().replace("-", "_")
     return "BOARD_CUSTOM"
+
+
+def update_vscode_intellisense(st):
+    """Regenerate .vscode/c_cpp_properties.json to match the current MCU/F_CPU/board.
+
+    Keeps IntelliSense (clangd / ms-vscode.cpptools) in sync with the
+    board.mk configuration so squiggles, completions and go-to-definition
+    always reflect the active chip.
+    """
+    mcu = st["mcu"]
+    avr_def = AVR_DEFINES.get(mcu, f"__AVR_{mcu}__")
+    f_cpu = st["f_cpu"]
+    brd = board_define(st)
+
+    props = {
+        "configurations": [
+            {
+                "name": "AVR-Linux",
+                "includePath": [
+                    "${workspaceFolder}/sdk/include",
+                    "${workspaceFolder}/sdk/boards",
+                    "${workspaceFolder}/src",
+                    "${workspaceFolder}/examples",
+                    "${workspaceFolder}/lib/*/include",
+                    "${workspaceFolder}/components/*/include",
+                    "${workspaceFolder}/components/*",
+                    "/usr/avr/include",
+                    "/usr/lib/avr/include",
+                ],
+                "defines": [
+                    avr_def,
+                    f"F_CPU={f_cpu}UL",
+                    brd,
+                ],
+                "compilerPath": "/usr/bin/avr-gcc",
+                "compilerArgs": [
+                    f"-mmcu={mcu}",
+                    "-fpack-struct",
+                    "-fshort-enums",
+                    "-funsigned-bitfields",
+                    "-funsigned-char",
+                ],
+                "cStandard": "gnu11",
+                "intelliSenseMode": "linux-gcc-x64",
+            }
+        ],
+        "version": 4,
+    }
+
+    os.makedirs(VSCODE_DIR, exist_ok=True)
+    with open(VSCODE_CPP, "w") as f:
+        json.dump(props, f, indent=2)
+        f.write("\n")
+    print(f"c_cpp_properties.json updated ({avr_def}, F_CPU={f_cpu}UL, {brd}).")
 
 
 def detect_ports():
@@ -212,6 +278,7 @@ def save_state(st):
 
     with open(BOARD_MK, "w") as f:
         f.write("\n".join(lines))
+    update_vscode_intellisense(st)
     print(f"board.mk generated for {target} ({st['mcu']} @ {st['f_cpu']} Hz, "
           f"programmer {st['programmer']}, port {port}, {board_define(st)}).")
     print(f"Memory: {fmt_spec(st['mcu'])}")

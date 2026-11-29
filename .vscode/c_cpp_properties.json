@@ -14,13 +14,13 @@
         "/usr/lib/avr/include"
       ],
       "defines": [
-        "__AVR_ATmega328P__",
+        "__AVR_ATmega2560__",
         "F_CPU=16000000UL",
         "BOARD_CUSTOM"
       ],
       "compilerPath": "/usr/bin/avr-gcc",
       "compilerArgs": [
-        "-mmcu=atmega328p",
+        "-mmcu=atmega2560",
         "-fpack-struct",
         "-fshort-enums",
         "-funsigned-bitfields",
