@@ -1,6 +1,6 @@
 # Core style selection
 BasedOnStyle: Mozilla
-Language: C
+Language: Cpp
 
 # Brace style modifications for Allman
 BreakBeforeBraces: Allman
@@ -27,11 +27,11 @@ AlignTrailingComments: true
 AlignEscapedNewlines: Left
 
 # Indentation rules
-IndentWidth: 4
-TabWidth: 4
+IndentWidth: 2
+TabWidth: 2
 UseTab: Never
-ContinuationIndentWidth: 4
-ConstructorInitializerIndentWidth: 4
+ContinuationIndentWidth: 2
+ConstructorInitializerIndentWidth: 2
 IndentPPDirectives: AfterHash
 
 # Spacing preferences

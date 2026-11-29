@@ -2,20 +2,20 @@
 #define HAL_EEPROM
 
 #include <avr/io.h>
-#include <stdint.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #ifndef EEMEM
 /** \def EEMEM
     \ingroup avr_eeprom
     Attribute expression causing a variable to be allocated within the
     .eeprom section.	*/
-#define EEMEM __attribute__((section(".eeprom")))
+#  define EEMEM __attribute__((section(".eeprom")))
 #endif
 
-#define EEPM_ERASE_WRITE (0)         // EEPROM programming mode: erase and write in a single operation.
-#define EEPM_WRITE_ONLY (1 << EEPM1) // EEPROM programming mode: write only, without erasing.
-#define EEPM_ERASE_ONLY (1 << EEPM0) // EEPROM programming mode: erase only.
+#define EEPM_ERASE_WRITE (0)           // EEPROM programming mode: erase and write in a single operation.
+#define EEPM_WRITE_ONLY  (1 << EEPM1)  // EEPROM programming mode: write only, without erasing.
+#define EEPM_ERASE_ONLY  (1 << EEPM0)  // EEPROM programming mode: erase only.
 
 #ifdef HAL_EEPROM_USE_CALLBACK
 /**
@@ -114,7 +114,7 @@ void hal_eeprom_format(void);
  */
 static inline uint16_t hal_eeprom_size(void)
 {
-    return (uint16_t)E2END + 1U;
+  return (uint16_t) E2END + 1U;
 }
 
-#endif // HAL_EEPROM
+#endif  // HAL_EEPROM
