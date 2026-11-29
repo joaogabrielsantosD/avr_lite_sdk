@@ -60,7 +60,7 @@ uint8_t hal_eeprom_update_byte(uint8_t value, uint16_t addr);
  *
  * @param[out] value  Set to the byte read.
  * @param[in]  addr   EEPROM address.
- * @return Status code (0 on success).
+ * @return Status code (1 on success).
  */
 uint8_t hal_eeprom_read_byte(uint8_t *value, uint16_t addr);
 
@@ -70,7 +70,7 @@ uint8_t hal_eeprom_read_byte(uint8_t *value, uint16_t addr);
  * @param[in] data  Source buffer.
  * @param[in] len   Number of bytes to write.
  * @param[in] addr  Starting EEPROM address.
- * @return Status code (0 on success).
+ * @return Status code (1 on success).
  */
 uint8_t hal_eeprom_write(const void *data, size_t len, uint16_t addr);
 
@@ -80,7 +80,7 @@ uint8_t hal_eeprom_write(const void *data, size_t len, uint16_t addr);
  * @param[out] dst   Destination buffer.
  * @param[in]  len   Number of bytes to read.
  * @param[in]  addr  Starting EEPROM address.
- * @return Status code (0 on success).
+ * @return Status code (1 on success).
  */
 uint8_t hal_eeprom_read(void *dst, size_t len, uint16_t addr);
 

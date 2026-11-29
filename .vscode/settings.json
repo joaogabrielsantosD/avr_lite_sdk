@@ -11,8 +11,7 @@
     "io.h": "c"
   },
   "files.exclude": {
-    "build/": true,
-    "tools/.venv/": true
+    "tools/.venv": true
   },
   "C_Cpp.clang_format_path": "${workspaceFolder}/.vscode/.clang-format"
 }
