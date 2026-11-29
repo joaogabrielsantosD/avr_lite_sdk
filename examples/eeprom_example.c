@@ -5,7 +5,7 @@
 
 #include <avr/interrupt.h>
 
-#include <hal/eeprom.h>
+#include <hal/eeprom/eeprom.h>
 
 #ifndef F_CPU
 #define F_CPU 16000000UL

@@ -1,5 +1,5 @@
 #include "hal/chip.h"
-#include "hal/eeprom.h"
+#include "hal/eeprom/eeprom.h"
 
 #ifdef HAS_EEPROM
 
