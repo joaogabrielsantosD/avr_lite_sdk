@@ -1,0 +1,34 @@
+{
+  "configurations": [
+    {
+      "name": "AVR-Linux",
+      "includePath": [
+        "${workspaceFolder}/sdk/include",
+        "${workspaceFolder}/sdk/boards",
+        "${workspaceFolder}/src",
+        "${workspaceFolder}/examples",
+        "${workspaceFolder}/lib/*/include",
+        "${workspaceFolder}/components/*/include",
+        "${workspaceFolder}/components/*",
+        "/usr/avr/include",
+        "/usr/lib/avr/include"
+      ],
+      "defines": [
+        "__AVR_ATmega328P__",
+        "F_CPU=16000000UL",
+        "BOARD_CUSTOM"
+      ],
+      "compilerPath": "/usr/bin/avr-gcc",
+      "compilerArgs": [
+        "-mmcu=atmega328p",
+        "-fpack-struct",
+        "-fshort-enums",
+        "-funsigned-bitfields",
+        "-funsigned-char"
+      ],
+      "cStandard": "gnu11",
+      "intelliSenseMode": "linux-gcc-x64"
+    }
+  ],
+  "version": 4
+}

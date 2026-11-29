@@ -1,0 +1,18 @@
+{
+  "C_Cpp.default.compilerPath": "/usr/bin/avr-gcc",
+  "C_Cpp.intelliSenseEngine": "default",
+  "C_Cpp.formatting": "clangFormat",
+  "C_Cpp.errorSquiggles": "enabled",
+  "editor.defaultFormatter": "ms-vscode.cpptools",
+  "editor.formatOnSave": true,
+  "files.associations": {
+    "*.h": "c",
+    "*.c": "c",
+    "io.h": "c"
+  },
+  "files.exclude": {
+    "build/": true,
+    "tools/.venv/": true
+  },
+  "C_Cpp.clang_format_path": "${workspaceFolder}/.vscode/.clang-format"
+}

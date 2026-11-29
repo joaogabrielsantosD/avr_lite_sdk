@@ -1,0 +1,51 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build",
+      "type": "shell",
+      "command": "make",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$gcc",
+      "detail": "Compila o projeto usando o Makefile (make all)"
+    },
+    {
+      "label": "Clean",
+      "type": "shell",
+      "command": "make clean",
+      "problemMatcher": [],
+      "detail": "Remove a pasta build/"
+    },
+    {
+      "label": "Rebuild",
+      "type": "shell",
+      "command": "make clean && make",
+      "problemMatcher": "$gcc",
+      "detail": "Clean + Build completo"
+    },
+    {
+      "label": "Flash",
+      "type": "shell",
+      "command": "make flash",
+      "problemMatcher": [],
+      "detail": "Grava o firmware na placa"
+    },
+    {
+      "label": "Size",
+      "type": "shell",
+      "command": "make size",
+      "problemMatcher": [],
+      "detail": "Mostra uso de memoria (Flash/SRAM)"
+    },
+    {
+      "label": "Info",
+      "type": "shell",
+      "command": "make info",
+      "problemMatcher": [],
+      "detail": "Mostra fontes e configuracao do projeto"
+    }
+  ]
+}
