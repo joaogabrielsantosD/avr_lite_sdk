@@ -68,7 +68,9 @@ static inline void hal_xmem_disable(void)
 }
 
 /* Typed access to a fixed address in external RAM. */
-#  define HAL_XMEM_AT(type, addr) (*(volatile type *) (uintptr_t) (addr))
+#  ifndef HAL_XMEM_AT
+#    define HAL_XMEM_AT(type, addr) (*(volatile type *) (uintptr_t) (addr))
+#  endif
 
 /* Heap in external RAM (use if HAL_XMEM_AUTO_INIT = 0). */
 #  if HAL_XMEM_HEAP_EXTERNAL

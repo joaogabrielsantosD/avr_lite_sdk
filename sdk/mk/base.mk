@@ -110,6 +110,9 @@ fuse:
 clean:
 	rm -rf $(BUILD_DIR)
 
+monitor:
+	$(PYTHON) tools/configure.py monitor	
+
 info:
 	@echo "Target      : $(TARGET) ($(MCU) @ $(F_CPU) Hz) $(BOARD_DEFS)"
 	@echo "Defines     : $(EXTRA_DEFINES)"

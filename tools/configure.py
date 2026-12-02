@@ -807,6 +807,97 @@ def cmd_upload(args):
     sys.exit(subprocess.call(cmd, cwd=ROOT))
 
 
+def _open_serial_termios(port, baud):
+    import termios
+    baud_const = getattr(termios, f"B{baud}", None)
+    if baud_const is None:
+        sys.exit(f"Unsupported baud rate for termios: {baud}. Install pyserial or use a standard baud.")
+    fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    attrs = termios.tcgetattr(fd)
+    attrs[0] = 0  # iflag: raw input
+    attrs[1] = 0  # oflag: raw output
+    attrs[2] = termios.CS8 | termios.CREAD | termios.CLOCAL  # cflag: 8N1
+    attrs[3] = 0  # lflag: non-canonical, no echo
+    attrs[4] = baud_const
+    attrs[5] = baud_const
+    termios.tcsetattr(fd, termios.TCSANOW, attrs)
+    termios.tcflush(fd, termios.TCIFLUSH)
+    return fd
+
+
+def _iter_serial_lines(port, baud, timeout):
+    """Yield decoded lines from serial port using pyserial or termios fallback."""
+    deadline = (time.time() + timeout) if timeout and timeout > 0 else None
+    try:
+        import serial  # pyserial
+        ser = serial.Serial(port, baud, timeout=0.1)
+        try:
+            buf = b""
+            while True:
+                if deadline and time.time() > deadline:
+                    raise TimeoutError()
+                chunk = ser.read(256)
+                if chunk:
+                    buf += chunk
+                    while b"\n" in buf:
+                        line, buf = buf.split(b"\n", 1)
+                        yield line.decode("utf-8", errors="replace").rstrip("\r")
+        finally:
+            ser.close()
+    except ImportError:
+        import select
+        fd = _open_serial_termios(port, baud)
+        try:
+            buf = b""
+            while True:
+                if deadline and time.time() > deadline:
+                    raise TimeoutError()
+                wait = 0.1 if not deadline else min(0.1, max(0.01, deadline - time.time()))
+                r, _, _ = select.select([fd], [], [], wait)
+                if r:
+                    chunk = os.read(fd, 256)
+                    if chunk:
+                        buf += chunk
+                        while b"\n" in buf:
+                            line, buf = buf.split(b"\n", 1)
+                            yield line.decode("utf-8", errors="replace").rstrip("\r")
+        finally:
+            os.close(fd)
+
+
+def cmd_monitor(args):
+    """Opens the serial monitor, optionally waiting for a Unity test summary."""
+    import re
+    cfg = read_current()
+    port = args.port or cfg.get("PORT", "auto")
+    if port in ("", "auto", "usb"):
+        port = pick_port()
+    baud = args.baud
+    timeout = args.timeout if args.test else 0
+    print(f"--- Serial monitor on {port} @ {baud} baud (Ctrl+C to exit) ---", flush=True)
+
+    summary_re = re.compile(r"(\d+)\s+Tests\s+(\d+)\s+Failures\s+(\d+)\s+Ignored")
+    failures = None
+    try:
+        for line in _iter_serial_lines(port, baud, timeout):
+            print(line, flush=True)
+            if args.test:
+                if failures is not None:
+                    # Printed the trailing OK / FAIL line right after summary
+                    sys.exit(0 if failures == 0 else 1)
+                m = summary_re.search(line)
+                if m:
+                    failures = int(m.group(2))
+    except TimeoutError:
+        if failures is not None:
+            sys.exit(0 if failures == 0 else 1)
+        print(f"Timeout ({timeout}s) waiting for Unity test summary on {port}.", file=sys.stderr)
+        sys.exit(2)
+    except KeyboardInterrupt:
+        print("\nMonitor closed.")
+        sys.exit(0)
+
+
 def main():
     p = argparse.ArgumentParser(description="AVR Lite SDK configurator (Step 1)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -831,6 +922,13 @@ def main():
     t = sub.add_parser("touch")
     t.add_argument("port")
     t.set_defaults(fn=cmd_touch)
+
+    m = sub.add_parser("monitor", help="open serial monitor (used by 'make monitor' / 'make test')")
+    m.add_argument("--port", help="serial port (defaults to board.mk PORT or auto)")
+    m.add_argument("--baud", type=int, default=9600, help="serial baud rate (default: 9600)")
+    m.add_argument("--test", action="store_true", help="exit automatically after Unity summary")
+    m.add_argument("--timeout", type=float, default=15.0, help="timeout in seconds for --test (default: 15)")
+    m.set_defaults(fn=cmd_monitor)
 
     for name in ("build", "flash", "clean", "size"):
         sub.add_parser(name).set_defaults(fn=lambda a, n=name: run_make("all" if n == "build" else n))
