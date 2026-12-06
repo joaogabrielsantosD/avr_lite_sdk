@@ -82,9 +82,12 @@ EEP := $(BUILD_DIR)/$(PROJECT).ee.hex
 
 # ---------------------------------------------------------------- targets
 .DEFAULT_GOAL := all
-.PHONY: all hex elf flash install flash-eeprom size stats disasm fuse clean info help
+.PHONY: all build hex elf flash install flash-eeprom size stats disasm fuse clean info help
 
-all: hex
+all: build
+
+build:
+	make clean && make hex
 
 elf: $(ELF)
 
@@ -111,7 +114,10 @@ clean:
 	rm -rf $(BUILD_DIR)
 
 monitor:
-	$(PYTHON) tools/configure.py monitor	
+	$(PYTHON) tools/configure.py monitor
+
+program:
+	make clean && make && make flash	
 
 info:
 	@echo "Target      : $(TARGET) ($(MCU) @ $(F_CPU) Hz) $(BOARD_DEFS)"
