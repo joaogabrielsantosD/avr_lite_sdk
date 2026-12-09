@@ -9,7 +9,7 @@ int main()
   //   OSCILLATOR_SET_CALIBRATION(0x00);
 
   /* Set the next value of the current prescaler value */
-  CLOCK_PRESCALER_SET_FACTOR(CLOCK_PRESCALER_GET() + 1);
+  CLOCK_SYSTEM_PRESCALER_SET_FACTOR(CLOCK_SYSTEM_PRESCALER_GET() + 1);
 
   while (1)
   {

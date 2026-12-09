@@ -117,7 +117,7 @@ monitor:
 	$(PYTHON) tools/configure.py monitor
 
 program:
-	make clean && make && make flash	
+	make build && make flash && make monitor
 
 info:
 	@echo "Target      : $(TARGET) ($(MCU) @ $(F_CPU) Hz) $(BOARD_DEFS)"

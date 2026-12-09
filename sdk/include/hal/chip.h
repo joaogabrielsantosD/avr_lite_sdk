@@ -34,7 +34,7 @@
 #endif
 
 /* ---------- EEPROM ---------- */
-#ifdef EECR
+#if defined(EECR) && defined(E2END)
 #  define HAS_EEPROM 1
 #endif
 
@@ -44,39 +44,28 @@
 #endif
 
 #ifndef __ASSEMBLER__
-#  ifdef CLKPR
-#    include <avr/power.h>
+#  include <avr/power.h>
 
-/**
- * CLOCK_PRESCALER_SET_FACTOR(div)
- *
- * Sets the system clock prescaler (CLKPR) using avr-libc's
- * clock_prescale_set(), which handles the required timed sequence
- * (CLKPCE followed by the new value within 4 cycles) safely.
- *
- * Usage:
- *   Pass one of the clock_div_t enumerators defined in <avr/power.h>
- *   for the target device, e.g.:
- *
- *     CLOCK_PRESCALER_SET_FACTOR(clock_div_1);   // no division
- *     CLOCK_PRESCALER_SET_FACTOR(clock_div_8);   // F_CPU / 8
- *
- * Notes:
- *   - The set of valid clock_div_* values depends on the chip, since
- *     clock_div_t is defined per device in <avr/power.h>. Most parts
- *     offer clock_div_1 up to clock_div_256, but some offer fewer.
- *     Check your MCU's datasheet and the avr-libc header before use.
- *   - Do not pass raw integers; stick to the enumerators so the code
- *     fails to compile on devices that do not support a given factor.
- *   - Changing the prescaler at runtime does NOT update F_CPU.
- *     Delays, UART baud rate and timer calculations that depend on
- *     F_CPU must account for the new effective frequency.
- */
-#    define CLOCK_PRESCALER_SET_FACTOR(div) (clock_prescale_set((div)))
-
-/** Returns the current prescaler setting as a clock_div_t value. */
-#    define CLOCK_PRESCALER_GET() (clock_prescale_get())
+#  ifdef clock_prescale_get
+#    define CLOCK_SYSTEM_PRESCALER_SET_FACTOR(div) (clock_prescale_set((div)))
+#    define CLOCK_SYSTEM_PRESCALER_GET()           (clock_prescale_get())
+#  elif defined(system_clock_prescale_get)
+#    define CLOCK_SYSTEM_PRESCALER_SET_FACTOR(div) (system_clock_prescale_set((div)))
+#    define CLOCK_SYSTEM_PRESCALER_GET()           (system_clock_prescale_get())
+#  else
+#    define CLOCK_SYSTEM_PRESCALER_SET_FACTOR(div) (clock_prescale_set((div)))
+#    define CLOCK_SYSTEM_PRESCALER_GET()           (clock_prescale_get())
 #  endif
+
+#  ifdef timer_clock_prescale_get
+#    define CLOCK_TIMER_PRESCALER_SET_FACTOR(div) (timer_clock_prescale_set((div)))
+#    define CLOCK_TIMER_PRESCALER_GET()           (timer_clock_prescale_get())
+#  endif
+#endif
+
+/* ---------- Power Management and Sleep Modes ---------- */
+#if (defined(WDTCSR) || defined(WDTCR)) && (defined(WDIE) || defined(WDTIE)) && !defined(CCP)
+#  define HAL_LP_HAS_TIMED_WAKEUP 1
 #endif
 
 #endif  // HAL_CHIP_REGISTERS

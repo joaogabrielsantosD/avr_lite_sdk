@@ -1,14 +1,12 @@
-#include <avr/io.h>
-#include <avr/interrupt.h>
+#include <hal/chip.h>
 #include <stdint.h>
 #include <stdlib.h>
 
 int main(void)
 {
+  while (1)
+  {
+  }
 
-    while (1)
-    {
-    }
-
-    return 0;
+  return 0;
 }

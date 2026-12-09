@@ -14,6 +14,18 @@
 #define BIT(b)          (1U << (b))
 #define SERIAL_BAUDRATE 9600UL
 
+
+typedef struct
+{
+  uint16_t value;
+  uint32_t timestamp;
+} data_t;
+
+#define STRUCT_SIZE sizeof(data_t)
+#define WRITE_ADDR  0x00
+#define UPDATE_ADDR 0x0A
+
+
 static void configure_uart0(void)
 {
   uint16_t baud_ubrr = (uint16_t) (((F_CPU + (4UL * SERIAL_BAUDRATE)) / (8UL * SERIAL_BAUDRATE)) - 1U);
@@ -85,50 +97,31 @@ void call(void)
 }
 #endif
 
-static void test_eeprom_only_write_byte()
+static void test_eeprom_read(data_t *d, uint16_t addr)
 {
-  uint16_t addr = 0x00;
-  uint8_t read = 0;
-  hal_eeprom_write_only_byte(0xAA, addr);
-  hal_eeprom_read_byte(&read, addr);
-  TEST_CHECK(read == 0xAA);
+  hal_eeprom_read(d, STRUCT_SIZE, addr);
 }
 
-static void test_eeprom_write_byte()
+static void test_eeprom_write(data_t *d)
 {
-  uint16_t addr = 0x01;
-  uint8_t read;
-  hal_eeprom_write_byte(0xBB, addr);
-  hal_eeprom_read_byte(&read, addr);
-  TEST_CHECK(read == 0xBB);
+  uint16_t addr = WRITE_ADDR;
+  hal_eeprom_write(d, STRUCT_SIZE, addr);
+
+  data_t p;
+  test_eeprom_read(&p, addr);
+
+  TEST_CHECK(memcmp(&p, d, STRUCT_SIZE) == 0);
 }
 
-static void test_eeprom_erase_byte()
+static void test_eeprom_update(data_t *d)
 {
-  uint16_t addr = 0x00;
-  uint8_t read;
-  hal_eeprom_erase_byte(addr);
-  hal_eeprom_read_byte(&read, addr);
-  TEST_CHECK(read == 0xFF);
-}
+  uint16_t addr = UPDATE_ADDR;
+  hal_eeprom_update(d, STRUCT_SIZE, addr);
 
-static void test_eeprom_write()
-{
-  uint16_t addr = 0x02;
-  const char msg[] = "Hello";
-  char recv[sizeof(msg)];
-  hal_eeprom_write(msg, sizeof(msg), addr);
-  hal_eeprom_read(recv, sizeof(recv), addr);
-  TEST_CHECK(memcmp(msg, recv, sizeof(msg)) == 0);
-}
+  data_t p;
+  test_eeprom_read(&p, addr);
 
-static void test_eeprom_format()
-{
-  uint16_t addr = 0x02;
-  uint8_t read;
-  hal_eeprom_format();
-  hal_eeprom_read_byte(&read, addr);
-  TEST_CHECK(read == 0xFF);
+  TEST_CHECK(memcmp(&p, d, STRUCT_SIZE) == 0);
 }
 
 int main(void)
@@ -146,11 +139,10 @@ int main(void)
   hal_eeprom_attach_callback(call);
 #endif
 
-  test_eeprom_only_write_byte();
-  test_eeprom_write_byte();
-  test_eeprom_erase_byte();
-  test_eeprom_write();
-  test_eeprom_format();
+  data_t t = {.value = 1600, .timestamp = 123456789};
+
+  test_eeprom_write(&t);
+  test_eeprom_update(&t);
 
 #ifdef HAL_EEPROM_USE_CALLBACK
   hal_eeprom_detach_callback();
