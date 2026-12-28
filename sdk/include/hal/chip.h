@@ -68,4 +68,9 @@
 #  define HAL_LP_HAS_TIMED_WAKEUP 1
 #endif
 
+/* ---------- Watchdog Timer ---------- */
+#if (defined(MCUSR) || defined(MCUCSR)) && defined(WDRF)
+#  define HAL_HAS_WDT 1
+#endif
+
 #endif  // HAL_CHIP_REGISTERS

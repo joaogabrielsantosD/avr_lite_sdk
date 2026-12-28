@@ -61,12 +61,17 @@ static void usart0_print(const char *str)
   {
     usart0_transmit((uint8_t) *str++);
   }
+
+  while (!(UCSR0A & BIT(UDRE0)))
+  {
+    ;
+  }
 }
 
 static void usart0_print_num(uint32_t num)
 {
   char buf[11]; /* Maximum uint32_t (4294967295) = 10 digits + '\0' */
-  utoa((unsigned int) num, buf, 10);
+  ultoa(num, buf, 10);
   usart0_print(buf);
 }
 
@@ -129,7 +134,7 @@ int main(void)
   sei();
   configure_uart0();
 
-  serial_println("\r\nEEPROM usage test using the SDK for Arduino Uno/Nano");
+  serial_println("\r\nEEPROM usage test using the SDK");
 
   serial_print("EEPROM memory size: ");
   serial_print_num(hal_eeprom_size());
@@ -149,6 +154,16 @@ int main(void)
 #endif
 
   serial_print("\r\n");
+
+  data_t read_value;
+  hal_eeprom_read(&read_value, STRUCT_SIZE, WRITE_ADDR);
+
+  serial_print("value:\t");
+  serial_print_num(read_value.value);
+  serial_print("\r\n");
+  serial_print("timestamp:\t");
+  serial_print_num(read_value.timestamp);
+
   while (1)
   {
     break;
