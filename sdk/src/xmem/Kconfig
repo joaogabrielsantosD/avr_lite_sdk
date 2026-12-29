@@ -1,0 +1,60 @@
+menu "External Memory (XMEM)"
+
+config HAL_XMEM_AUTO_INIT
+    bool "Auto-initialize XMEM before main (.init3)"
+    default n
+    help
+      Configures the external memory interface automatically in .init3
+      (before .data/.bss and main). Required if .data, .bss, or heap
+      reside in external RAM. Applies only to MCUs with XMCRA/XMCRB
+      (e.g., ATmega2560).
+
+config HAL_XMEM_HEAP_EXTERNAL
+    bool "Place malloc() heap in external RAM"
+    default n
+    help
+      Directs malloc() to use external RAM (HAL_XMEM_BASE..HAL_XMEM_TOP).
+      If HAL_XMEM_AUTO_INIT is disabled, call hal_xmem_init() before
+      the first malloc().
+
+config HAL_XMEM_BUS_KEEPER
+    bool "Enable bus-keeper on AD7:0"
+    default n
+    help
+      Enables the bus-keeper on lines AD7:0 to prevent a floating bus.
+
+config HAL_XMEM_ADDR_LINES
+    int "External address lines (8 or 10..16)"
+    range 8 16
+    default 16
+    help
+      Total number of external address lines used (A0..A(n-1)).
+      Valid values are 8 or 10..16 (hardware XMM2:0 does not support 9).
+      16 = 64 KB, 15 = 32 KB, 13 = 8 KB. Unused upper pins revert to GPIO.
+
+config HAL_XMEM_SPLIT_ADDR
+    hex "Upper/lower sector split address (0x0 = disabled)"
+    range 0x0 0xe000
+    default 0x0
+    help
+      Address where the upper XMEM sector begins. Set to 0x0 to disable
+      sector splitting. Valid non-zero values: 0x4000, 0x6000, 0x8000,
+      0xA000, 0xC000, 0xE000.
+
+config HAL_XMEM_WAIT_LOW
+    int "Lower sector wait-states (0..3)"
+    range 0 3
+    default 0
+    help
+      Wait-states for the lower XMEM sector (0..3). Only applies when
+      HAL_XMEM_SPLIT_ADDR is non-zero.
+
+config HAL_XMEM_WAIT_HIGH
+    int "Upper sector wait-states (0..3)"
+    range 0 3
+    default 0
+    help
+      Wait-states for the upper XMEM sector (0..3), or for the entire
+      external address space when sector splitting is disabled.
+
+endmenu

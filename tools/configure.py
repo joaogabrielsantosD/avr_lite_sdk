@@ -17,13 +17,23 @@ import argparse
 import glob
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 
 TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+if TOOLS_DIR not in sys.path:
+    sys.path.insert(0, TOOLS_DIR)
+
+import kconfig  # noqa: E402
+
 ROOT = os.path.dirname(TOOLS_DIR)              # project root
 BOARD_MK = os.path.join(ROOT, "board.mk")
+MAKEFILE = os.path.join(ROOT, "Makefile")
+KCONFIG = os.path.join(ROOT, "Kconfig")
+SDKCONFIG = os.path.join(ROOT, "sdkconfig")
+SDKCONFIG_MK = os.path.join(ROOT, "sdkconfig.mk")
 VSCODE_DIR = os.path.join(ROOT, ".vscode")
 VSCODE_CPP = os.path.join(VSCODE_DIR, "c_cpp_properties.json")
 
@@ -127,17 +137,25 @@ def board_define(st):
     return "BOARD_CUSTOM"
 
 
-def update_vscode_intellisense(st):
+def update_vscode_intellisense(st, extra_defines=None):
     """Regenerate .vscode/c_cpp_properties.json to match the current MCU/F_CPU/board.
 
     Keeps IntelliSense (clangd / ms-vscode.cpptools) in sync with the
-    board.mk configuration so squiggles, completions and go-to-definition
-    always reflect the active chip.
+    board.mk and sdkconfig configuration so squiggles, completions and
+    go-to-definition always reflect the active chip and features.
     """
     mcu = st["mcu"]
     avr_def = AVR_DEFINES.get(mcu, f"__AVR_{mcu}__")
     f_cpu = st["f_cpu"]
     brd = board_define(st)
+    defs = [
+        avr_def,
+        f"F_CPU={f_cpu}UL",
+        brd,
+    ]
+    for d in (extra_defines or []):
+        if d not in defs:
+            defs.append(d)
 
     props = {
         "configurations": [
@@ -154,11 +172,7 @@ def update_vscode_intellisense(st):
                     "/usr/avr/include",
                     "/usr/lib/avr/include",
                 ],
-                "defines": [
-                    avr_def,
-                    f"F_CPU={f_cpu}UL",
-                    brd,
-                ],
+                "defines": defs,
                 "compilerPath": "/usr/bin/avr-gcc",
                 "compilerArgs": [
                     f"-mmcu={mcu}",
@@ -209,12 +223,49 @@ def state_from_board(key):
                 touch=default_touch(b["mcu"], b["programmer"]))
 
 
+# ------------------------------------------------------ sdkconfig / Kconfig
+def load_kconfig_context():
+    """Load Kconfig tree, forced Makefile EXTRA_DEFINES, and resolved values."""
+    if not os.path.exists(KCONFIG):
+        return None, kconfig.parse_forced_makefile_defines(MAKEFILE), {}
+    try:
+        tree = kconfig.load_kconfig(KCONFIG, ROOT)
+    except kconfig.KconfigError as exc:
+        sys.exit(f"Kconfig error: {exc}")
+    forced = kconfig.parse_forced_makefile_defines(MAKEFILE)
+    sdkcfg = kconfig.load_sdkconfig(SDKCONFIG)
+    values = kconfig.resolve_values(tree, sdkcfg, forced)
+    return tree, forced, values
+
+
+def _count_kconfig_summary(tree, values, forced):
+    if tree is None:
+        return 0, 0
+    total = 0
+    enabled = 0
+    for sym in tree.order:
+        if not kconfig.is_visible(sym, values):
+            continue
+        total += 1
+        val = values.get(sym.name, kconfig.zero_default(sym))
+        if sym.name in forced:
+            enabled += 1
+        elif sym.kind == "bool":
+            if val:
+                enabled += 1
+        elif val != kconfig.get_default(sym, values):
+            enabled += 1
+    return enabled, total
+
+
 def apply_preset(st, new):
-    """Replacement of the board/chip while keeping the previously selected port."""
+    """Replacement of the board/chip while keeping port and Kconfig values."""
     port = st.get("port", "")
+    cfg_vals = st.get("kconfig", {})
     st.clear()
     st.update(new)
     st["port"] = port
+    st["kconfig"] = cfg_vals
 
 
 def read_current():
@@ -249,8 +300,18 @@ def load_state():
         return None
 
 
-def save_state(st):
-    """Save board.mk (the Makefile will recompile everything when it changes)."""
+def save_state(st, tree=None, forced=None):
+    """Save board.mk, sdkconfig, sdkconfig.mk and IntelliSense config."""
+    if tree is None or forced is None:
+        loaded_tree, loaded_forced, loaded_vals = load_kconfig_context()
+        tree = loaded_tree if tree is None else tree
+        forced = loaded_forced if forced is None else forced
+        cfg_vals = st.get("kconfig", loaded_vals)
+    else:
+        cfg_vals = st.get("kconfig")
+        if cfg_vals is None:
+            cfg_vals = kconfig.resolve_values(tree, kconfig.load_sdkconfig(SDKCONFIG), forced)
+
     serial = uses_serial(st["programmer"])
     port = st["port"]
     if serial and not port:
@@ -278,7 +339,17 @@ def save_state(st):
 
     with open(BOARD_MK, "w") as f:
         f.write("\n".join(lines))
-    update_vscode_intellisense(st)
+
+    active_macros = []
+    if tree is not None:
+        flags = kconfig.save_sdkconfig(tree, cfg_vals, forced, SDKCONFIG, SDKCONFIG_MK)
+        active_macros = kconfig.active_macros(tree, cfg_vals, forced)
+        summary = ", ".join(flags) if flags else "none"
+        print(f"sdkconfig and sdkconfig.mk updated (SDKCONFIG_DEFINES: {summary}).")
+    else:
+        active_macros = [f"{k}={v}" if v is not None else k for k, v in forced.items()]
+
+    update_vscode_intellisense(st, active_macros)
     print(f"board.mk generated for {target} ({st['mcu']} @ {st['f_cpu']} Hz, "
           f"programmer {st['programmer']}, port {port}, {board_define(st)}).")
     print(f"Memory: {fmt_spec(st['mcu'])}")
@@ -301,7 +372,7 @@ def _put(scr, y, x, text, attr=0):
         pass
 
 
-def pick(scr, title, rows, sel=0, footer=FOOT_SUB, hotkeys=""):
+def pick(scr, title, rows, sel=0, footer=FOOT_SUB, hotkeys="", sel_out=None):
     """Navigable list. rows = [(label, value, selectable)].
     Returns ("sel", i) | ("key", c) | ("back", None)."""
     import curses
@@ -312,6 +383,8 @@ def pick(scr, title, rows, sel=0, footer=FOOT_SUB, hotkeys=""):
         sel = selectable[0]
     top = 0
     while True:
+        if sel_out is not None:
+            sel_out[0] = sel
         h, w = scr.getmaxyx()
         view = max(1, h - 4)
         if sel < top:
@@ -341,13 +414,13 @@ def pick(scr, title, rows, sel=0, footer=FOOT_SUB, hotkeys=""):
             sel = selectable[0]
         elif ch == curses.KEY_END:
             sel = selectable[-1]
-        elif ch in (10, 13, curses.KEY_ENTER, ord(" ")):
+        elif ch in (10, 13, curses.KEY_ENTER, curses.KEY_RIGHT, ord(" ")):
             return ("sel", sel)
         elif ch == 27:
             return ("back", None)
         elif 0 <= ch < 256 and chr(ch).lower() in hotkeys:
             return ("key", chr(ch).lower())
-        elif ch in (ord("q"), ord("Q")):
+        elif ch in (curses.KEY_LEFT, ord("q"), ord("Q")):
             return ("back", None)
 
 
@@ -407,8 +480,10 @@ def confirm(scr, text):
     return scr.getch() in (ord("y"), ord("Y"))
 
 
-def main_rows(st):
+def main_rows(st, tree=None, forced=None):
     rows, acts = [], []
+    forced = forced or {}
+    cfg_vals = st.get("kconfig", {})
 
     def add(label, value, act=None):
         rows.append((label, value, act is not None))
@@ -433,6 +508,12 @@ def main_rows(st):
         add("Upload baud rate", "n/a (USB)")
         add("Serial port", "n/a (USB)")
     add("1200-bps touch", "[x]" if st["touch"] else "[ ]", "touch")
+    add("-", "")
+    if tree is not None and tree.order:
+        active_cnt, total_cnt = _count_kconfig_summary(tree, cfg_vals, forced)
+        add("SDK configuration (Kconfig)", f"{active_cnt}/{total_cnt} customized  ->", "kconfig")
+    else:
+        add("SDK configuration (Kconfig)", "(Kconfig not found)")
     add("-", "")
     add("Save and exit", "", "save")
     add("Exit without saving", "", "quit")
@@ -537,14 +618,156 @@ def edit_port(scr, st):
             st["port"] = raw
 
 
-def _ui(scr, st):
+def _show_kconfig_help(scr, title, body):
+    import curses
+    h, w = scr.getmaxyx()
+    scr.erase()
+    _put(scr, 0, 0, f" Help: {title} ".ljust(w), curses.A_REVERSE)
+    lines = (body or "No help available for this option.").splitlines()
+    for i, line in enumerate(lines[:max(1, h - 5)]):
+        _put(scr, 2 + i, 2, line)
+    _put(scr, h - 1, 0, " Press any key to return ".ljust(w), curses.A_DIM)
+    scr.refresh()
+    scr.getch()
+
+
+def _menu_has_visible_items(menu, values):
+    for item in menu.items:
+        if isinstance(item, kconfig.Menu):
+            if _menu_has_visible_items(item, values):
+                return True
+        elif isinstance(item, kconfig.Choice):
+            if any(kconfig.is_visible(s, values) for s in item.symbols):
+                return True
+        elif isinstance(item, kconfig.Symbol):
+            if kconfig.is_visible(item, values):
+                return True
+    return False
+
+
+def _edit_kconfig_choice(scr, choice, values, forced):
+    visible = [s for s in choice.symbols if kconfig.is_visible(s, values)]
+    if not visible:
+        return
+    cur = next((i for i, s in enumerate(visible) if values.get(s.name)), 0)
+    opts = [(s.prompt or s.name, s.name) for s in visible]
+    idx = choose(scr, choice.prompt or choice.name or "Select option", opts, cur)
+    if idx is None:
+        return
+    chosen = visible[idx]
+    if any(s.name in forced for s in visible) and chosen.name not in forced:
+        message(scr, "An option in this choice is forced by EXTRA_DEFINES in Makefile.")
+        return
+    for s in choice.symbols:
+        values[s.name] = (s is chosen)
+
+
+def _format_symbol_row(sym, values, forced):
+    val = values.get(sym.name, kconfig.zero_default(sym))
+    is_forced = sym.name in forced
+    if sym.kind == "bool":
+        mark = "[x]" if (is_forced or val) else "[ ]"
+        label = f"{mark} {sym.prompt or sym.name}"
+        detail = f"{sym.name} (forced in EXTRA_DEFINES)" if is_forced else sym.name
+        return label, detail
+    if sym.kind == "string":
+        label = f"({kconfig.format_value(sym, val)}) {sym.prompt or sym.name}"
+    else:
+        rng = kconfig.get_range(sym, values)
+        rng_txt = f" [{kconfig.format_value(sym, rng[0])}..{kconfig.format_value(sym, rng[1])}]" if rng else ""
+        label = f"({kconfig.format_value(sym, val)}) {sym.prompt or sym.name}"
+        detail = f"{sym.name}{rng_txt}" + (" (forced in EXTRA_DEFINES)" if is_forced else "")
+        return label, detail
+    detail = f"{sym.name}" + (" (forced in EXTRA_DEFINES)" if is_forced else "")
+    return label, detail
+
+
+def edit_kconfig_menu(scr, menu, values, forced):
+    """Navigate a Kconfig Menu recursively in the curses TUI."""
+    sel = 0
+    footer = " Arrows/jk: move   Enter/Space: edit/toggle   ?: help   Esc/Q: back "
+    while True:
+        rows = []
+        items = []
+        for item in menu.items:
+            if isinstance(item, kconfig.Menu):
+                if not _menu_has_visible_items(item, values):
+                    continue
+                rows.append((f"{item.title}  --->", "", True))
+                items.append(item)
+            elif isinstance(item, kconfig.Choice):
+                visible = [s for s in item.symbols if kconfig.is_visible(s, values)]
+                if not visible:
+                    continue
+                active = next((s for s in visible if values.get(s.name)), visible[0])
+                rows.append((f"{item.prompt or item.name}", f"({active.prompt or active.name})  --->", True))
+                items.append(item)
+            elif isinstance(item, kconfig.Symbol):
+                if not kconfig.is_visible(item, values):
+                    continue
+                label, detail = _format_symbol_row(item, values, forced)
+                rows.append((label, detail, True))
+                items.append(item)
+            elif isinstance(item, kconfig.Comment):
+                if all(kconfig.eval_expr(e, values) for e in item.depends):
+                    rows.append((f"*** {item.text} ***", "", False))
+                    items.append(item)
+
+        if not any(r[2] for r in rows):
+            message(scr, f"No visible options in '{menu.title}'.")
+            return
+
+        sel_box = [sel]
+        kind, val = pick(scr, f" {menu.title} ", rows, sel, footer, hotkeys="?h", sel_out=sel_box)
+        sel = sel_box[0]
+        if kind == "back":
+            return
+        if kind == "key":
+            target = items[sel]
+            if isinstance(target, (kconfig.Symbol, kconfig.Choice)):
+                title = target.name if isinstance(target, kconfig.Symbol) else (target.prompt or target.name)
+                _show_kconfig_help(scr, title, target.help_text)
+            continue
+
+        sel = val
+        target = items[sel]
+        if isinstance(target, kconfig.Menu):
+            edit_kconfig_menu(scr, target, values, forced)
+        elif isinstance(target, kconfig.Choice):
+            _edit_kconfig_choice(scr, target, values, forced)
+        elif isinstance(target, kconfig.Symbol):
+            if target.name in forced:
+                message(scr, f"{target.name} is forced in EXTRA_DEFINES in Makefile.")
+                continue
+            if target.kind == "bool":
+                values[target.name] = not values.get(target.name, False)
+            else:
+                cur_str = kconfig.format_value(target, values.get(target.name, kconfig.zero_default(target)))
+                rng = kconfig.get_range(target, values)
+                prompt = f"{target.name}"
+                if rng is not None:
+                    prompt += f" ({kconfig.format_value(target, rng[0])}..{kconfig.format_value(target, rng[1])})"
+                if target.help_text:
+                    prompt += " - press Esc to cancel"
+                raw = text_input(scr, target.prompt or target.name, prompt + ":", cur_str)
+                if raw is None:
+                    continue
+                ok, parsed = kconfig.parse_value(target, raw, values)
+                if ok:
+                    values[target.name] = parsed
+                else:
+                    message(scr, parsed)
+
+
+def _ui(scr, st, tree, forced):
     import curses
     curses.curs_set(0)
     scr.keypad(True)
     orig = dict(st)
+    orig["kconfig"] = dict(st.get("kconfig", {}))
     sel = 0
     while True:
-        rows, acts = main_rows(st)
+        rows, acts = main_rows(st, tree, forced)
         kind, val = pick(scr, " AVR Lite SDK - menuconfig ", rows, sel, FOOT_MAIN, hotkeys="sq")
         action = None
         if kind == "sel":
@@ -581,6 +804,9 @@ def _ui(scr, st):
             edit_port(scr, st)
         elif action == "touch":
             st["touch"] = not st["touch"]
+        elif action == "kconfig":
+            if tree is not None:
+                edit_kconfig_menu(scr, tree.root, st.setdefault("kconfig", {}), forced)
         elif action == "save":
             if st["mode"] == "board" and not st["board"]:
                 message(scr, "Select a board before saving.")
@@ -592,7 +818,58 @@ def _ui(scr, st):
 
 
 # ------------------------------------------------- fallback without curses / without TTY
-def text_menu(st):
+def _text_kconfig_menu(menu, values, forced, indent=0):
+    pad = "  " * indent
+    for item in menu.items:
+        if isinstance(item, kconfig.Menu):
+            if not _menu_has_visible_items(item, values):
+                continue
+            print(f"\n{pad}[{item.title}]")
+            _text_kconfig_menu(item, values, forced, indent + 1)
+        elif isinstance(item, kconfig.Choice):
+            visible = [s for s in item.symbols if kconfig.is_visible(s, values)]
+            if not visible:
+                continue
+            cur = next((i for i, s in enumerate(visible, 1) if values.get(s.name)), 1)
+            print(f"{pad}{item.prompt or item.name}:")
+            for i, s in enumerate(visible, 1):
+                print(f"{pad}  {i}) {s.prompt or s.name} ({s.name})")
+            raw = input(f"{pad}Choice [{cur}]: ").strip()
+            if raw.isdigit() and 1 <= int(raw) <= len(visible):
+                chosen = visible[int(raw) - 1]
+                for s in item.symbols:
+                    values[s.name] = (s is chosen)
+        elif isinstance(item, kconfig.Symbol):
+            if not kconfig.is_visible(item, values):
+                continue
+            if item.name in forced:
+                print(f"{pad}[x] {item.name} (forced in EXTRA_DEFINES)")
+                continue
+            cur = values.get(item.name, kconfig.zero_default(item))
+            if item.kind == "bool":
+                cur_ch = "y" if cur else "n"
+                r = input(f"{pad}{item.prompt or item.name} ({item.name})? [y/n, default={cur_ch}]: ").strip().lower()
+                if r in ("y", "yes", "1"):
+                    values[item.name] = True
+                elif r in ("n", "no", "0"):
+                    values[item.name] = False
+            else:
+                cur_str = kconfig.format_value(item, cur)
+                rng = kconfig.get_range(item, values)
+                rng_txt = f" [{kconfig.format_value(item, rng[0])}..{kconfig.format_value(item, rng[1])}]" if rng else ""
+                while True:
+                    r = input(f"{pad}{item.prompt or item.name} ({item.name}){rng_txt} [{cur_str}]: ").strip()
+                    if not r:
+                        break
+                    ok, parsed = kconfig.parse_value(item, r, values)
+                    if ok:
+                        values[item.name] = parsed
+                        break
+                    print(f"{pad}  {parsed}")
+
+
+def text_menu(st, tree=None, forced=None):
+    forced = forced or {}
     print("Selection method:\n  1) Development board\n  2) AVR chip")
     while True:
         raw = input("Number [1]: ").strip() or "1"
@@ -637,10 +914,43 @@ def text_menu(st):
             print("Detected ports:", ", ".join(ports))
         r = input("Serial port (Enter or 'auto' = detect on upload): ").strip()
         st["port"] = "" if r.lower() in ("", "auto") else r
+    if tree is not None and tree.order:
+        print(f"\n--- {tree.title} ---")
+        _text_kconfig_menu(tree.root, st.setdefault("kconfig", {}), forced)
     return True
 
 
 # ------------------------------------------------------------------ commands
+def _print_kconfig_tree(menu, values, forced, indent=0):
+    pad = "  " * indent
+    for item in menu.items:
+        if isinstance(item, kconfig.Menu):
+            if not _menu_has_visible_items(item, values):
+                continue
+            print(f"{pad}{item.title}:")
+            _print_kconfig_tree(item, values, forced, indent + 1)
+        elif isinstance(item, kconfig.Choice):
+            for sym in item.symbols:
+                if not kconfig.is_visible(sym, values):
+                    continue
+                mark = "y" if values.get(sym.name) else "n"
+                tag = " (forced in EXTRA_DEFINES)" if sym.name in forced else ""
+                print(f"{pad}[{mark}] {sym.name}{tag}")
+        elif isinstance(item, kconfig.Symbol):
+            if not kconfig.is_visible(item, values):
+                continue
+            val = values.get(item.name, kconfig.zero_default(item))
+            is_forced = item.name in forced
+            tag = " (forced in EXTRA_DEFINES)" if is_forced else ""
+            if item.kind == "bool":
+                mark = "y" if (is_forced or val) else "n"
+                print(f"{pad}[{mark}] {item.name}{tag}")
+            else:
+                dflt = kconfig.get_default(item, values)
+                non_dflt = "" if val == dflt or is_forced else " (modified)"
+                print(f"{pad}{item.name} = {kconfig.format_value(item, val)}{non_dflt}{tag}")
+
+
 def cmd_list(_):
     print("Development boards:")
     for k, b in BOARDS.items():
@@ -665,24 +975,32 @@ def cmd_show(_):
         print(f"{k:13s} = {v}")
     if cfg.get("MCU") in CHIPS:
         print(f"{'MEMORY':13s} = {fmt_spec(cfg['MCU'])}")
+    tree, forced, values = load_kconfig_context()
+    if tree is not None and tree.order:
+        print(f"\n{tree.title} (Kconfig):")
+        _print_kconfig_tree(tree.root, values, forced, indent=1)
+        flags = kconfig.active_flags(tree, values, forced)
+        print(f"\nSDKCONFIG_DEFINES = {' '.join(flags) if flags else '(none)'}")
 
 
 def cmd_menuconfig(_):
+    tree, forced, values = load_kconfig_context()
     st = load_state() or state_from_board("uno")
+    st["kconfig"] = values
     interactive = sys.stdin.isatty() and sys.stdout.isatty()
     saved = False
     if interactive:
         try:
             import curses
             os.environ.setdefault("ESCDELAY", "25")
-            saved = curses.wrapper(_ui, st)
+            saved = curses.wrapper(_ui, st, tree, forced)
         except ImportError:
             print("curses unavailable; using text menu.")
-            saved = text_menu(st)
+            saved = text_menu(st, tree, forced)
     else:
-        saved = text_menu(st)
+        saved = text_menu(st, tree, forced)
     if saved:
-        save_state(st)
+        save_state(st, tree, forced)
     else:
         print("No changes saved.")
 
@@ -709,7 +1027,9 @@ def cmd_set(args):
         st["baud"] = args.baud
     if args.port:
         st["port"] = "" if args.port.lower() == "auto" else args.port
-    save_state(st)
+    tree, forced, values = load_kconfig_context()
+    st["kconfig"] = values
+    save_state(st, tree, forced)
 
 
 def touch_1200(port):

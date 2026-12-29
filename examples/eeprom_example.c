@@ -141,6 +141,7 @@ int main(void)
   serial_print("\n");
 
 #ifdef HAL_EEPROM_USE_CALLBACK
+  serial_println("Callback config");
   hal_eeprom_attach_callback(call);
 #endif
 
@@ -150,6 +151,7 @@ int main(void)
   test_eeprom_update(&t);
 
 #ifdef HAL_EEPROM_USE_CALLBACK
+  serial_println("Callback detach");
   hal_eeprom_detach_callback();
 #endif
 

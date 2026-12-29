@@ -1,0 +1,10 @@
+menu "External Interrupts"
+
+config HAL_EXT_INT_USE_PCMSK_ISR
+    bool "Use PCMSK ISR for external interrupts"
+    default n
+    help
+      Enables pin-change interrupt mask (PCMSK) ISR handling for external
+      interrupts.
+
+endmenu

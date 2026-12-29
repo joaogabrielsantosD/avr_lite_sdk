@@ -1,0 +1,3 @@
+mainmenu "AVR Lite SDK Configuration"
+
+source "sdk/Kconfig"

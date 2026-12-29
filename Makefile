@@ -7,11 +7,11 @@
 #       make | make flash | make size | make info | make clean
 
 # Firmware name (generates build/<PROJECT>.elf / .hex)
-PROJECT := main
+PROJECT := examples/eeprom_example
 
-# Flags to enable features in the HAL
-EXTRA_DEFINES := \
-	# -DHAL_EEPROM_USE_CALLBACK ### EEPROM callback when write operation is done
+# Extra preprocessor defines forced on top of sdkconfig (Kconfig).
+# Prefer configuring HAL features via `make menuconfig` (reads Kconfig files).
+EXTRA_DEFINES :=
 
 # Optional extra flags
 EXTRA_CFLAGS := -Wno-strict-prototypes
