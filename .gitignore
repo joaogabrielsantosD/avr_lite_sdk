@@ -1,4 +1,5 @@
 build/*
+.vscode/*.json
 tools/.venv/*
 board.mk
 *.pyc

@@ -221,3 +221,93 @@ EXT_INT_ISR(INT6_vect, 6);
 #ifdef INT7
 EXT_INT_ISR(INT7_vect, 7);
 #endif
+
+#if defined(HAL_EXT_INT_USE_PCMSK_ISR) && defined(HAL_HAS_PIN_CHANGE_INTERRUPT)
+
+#  if defined(PCMSK3)
+#    define PIN_CHANGE_GROUP_COUNT 4
+#  elif defined(PCMSK2)
+#    define PIN_CHANGE_GROUP_COUNT 3
+#  elif defined(PCMSK1)
+#    define PIN_CHANGE_GROUP_COUNT 2
+#  else
+#    define PIN_CHANGE_GROUP_COUNT 1
+#  endif
+
+static volatile interrupt_callback pc_isr_func[PIN_CHANGE_GROUP_COUNT];
+
+static volatile uint8_t *pin_change_mask_register(uint8_t group)
+{
+  switch (group)
+  {
+    case 0: return &PCMSK0;
+#  ifdef PCMSK1
+    case 1: return &PCMSK1;
+#  endif
+#  ifdef PCMSK2
+    case 2: return &PCMSK2;
+#  endif
+#  ifdef PCMSK3
+    case 3: return &PCMSK3;
+#  endif
+    default: return NULL;
+  }
+}
+
+void hal_attach_pin_change_interrupt(pcint_pin_t pcint, interrupt_callback cb)
+{
+  uint8_t group = pcint / 8;
+  volatile uint8_t *mask = pin_change_mask_register(group);
+
+  assert(mask != NULL);
+
+  pc_isr_func[group] = cb;
+  *mask |= _BV(pcint % 8);
+
+  if (!(PCICR & _BV(group)))
+  {
+    hal_clear_pin_change_interrupt_flag(group);
+    PCICR |= _BV(group);
+  }
+}
+
+void hal_detach_pin_change_interrupt(pcint_pin_t pcint)
+{
+  uint8_t group = pcint / 8;
+  volatile uint8_t *mask = pin_change_mask_register(group);
+
+  assert(mask != NULL);
+
+  *mask &= ~_BV(pcint % 8);
+
+  if (*mask == 0)
+  {
+    PCICR &= ~_BV(group);
+    pc_isr_func[group] = NULL;
+  }
+}
+
+#  define PIN_CHANGE_ISR(vect, group)   \
+    ISR(vect)                           \
+    {                                   \
+      if (pc_isr_func[(group)] != NULL) \
+      {                                 \
+        pc_isr_func[(group)]();         \
+      }                                 \
+    }
+
+PIN_CHANGE_ISR(PCINT0_vect, 0)
+
+#  ifdef PCMSK1
+PIN_CHANGE_ISR(PCINT1_vect, 1)
+#  endif
+
+#  ifdef PCMSK2
+PIN_CHANGE_ISR(PCINT2_vect, 2)
+#  endif
+
+#  ifdef PCMSK3
+PIN_CHANGE_ISR(PCINT3_vect, 3)
+#  endif
+
+#endif
