@@ -42,7 +42,10 @@ GPIO_INLINE void hal_gpio_reg_write(volatile uint8_t *reg, uint8_t mask, uint8_t
 
 GPIO_INLINE void hal_gpio_write(hal_gpio_t io, uint8_t value)
 {
+  uint8_t oldsreg = SREG;
+  cli();
   hal_gpio_reg_write(io.port, io.mask, value);
+  SREG = oldsreg;
 }
 
 GPIO_INLINE uint8_t hal_gpio_read(hal_gpio_t io)
@@ -62,14 +65,20 @@ GPIO_INLINE void hal_gpio_toggle(hal_gpio_t io)
 
 GPIO_INLINE void hal_gpio_input(hal_gpio_t io, uint8_t pullup)
 {
+  uint8_t oldsreg = SREG;
+  cli();
   hal_gpio_reg_write(io.ddr, io.mask, 0);
   hal_gpio_reg_write(io.port, io.mask, pullup);
+  SREG = oldsreg;
 }
 
 GPIO_INLINE void hal_gpio_output(hal_gpio_t io, uint8_t initial_value)
 {
+  uint8_t oldsreg = SREG;
+  cli();
   hal_gpio_write(io, initial_value);
   hal_gpio_reg_write(io.ddr, io.mask, 1);
+  SREG = oldsreg;
 }
 
 typedef enum

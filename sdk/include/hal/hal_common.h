@@ -31,6 +31,10 @@
 #  define BIT(b) _BV(b)
 #endif
 
+#define clock_cycles_per_us() (F_CPU / 1000000L)
+#define clock_cycles_to_ms(a) ((a) / clock_cycles_per_us())
+#define us_to_clock_cycles(a) ((a) * clock_cycles_per_us())
+
 #ifdef HAL_HAS_WDT
 #  define system_reset() hal_system_reset()
 #else
