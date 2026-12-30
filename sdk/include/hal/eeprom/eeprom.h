@@ -1,5 +1,5 @@
-#ifndef HAL_EEPROM
-#define HAL_EEPROM
+#ifndef HAL_EEPROM_H
+#define HAL_EEPROM_H
 
 #include <avr/io.h>
 #include <stdint.h>
@@ -63,4 +63,4 @@ static inline uint16_t hal_eeprom_size(void)
   return (uint16_t) E2END + 1U;
 }
 
-#endif  // HAL_EEPROM
+#endif  // HAL_EEPROM_H

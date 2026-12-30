@@ -1,5 +1,5 @@
-#ifndef HAL_CHIP_REGISTERS
-#define HAL_CHIP_REGISTERS
+#ifndef HAL_CHIP_REGISTERS_H
+#define HAL_CHIP_REGISTERS_H
 
 #include <avr/io.h>
 
@@ -73,4 +73,4 @@
 #  define HAL_HAS_WDT 1
 #endif
 
-#endif  // HAL_CHIP_REGISTERS
+#endif  // HAL_CHIP_REGISTERS_H
