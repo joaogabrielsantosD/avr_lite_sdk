@@ -178,7 +178,7 @@ void hal_detach_interrupt(ext_int_pin_t pin)
 }
 
 #define EXT_INT_ISR(vect, interrupt)   \
-  ISR((vect))                          \
+  ISR(vect)                            \
   {                                    \
     if (isr_func[(interrupt)] != NULL) \
     {                                  \
@@ -187,39 +187,39 @@ void hal_detach_interrupt(ext_int_pin_t pin)
   }
 
 #ifdef INT0
-EXT_INT_ISR(INT0_vect, 0);
+EXT_INT_ISR(INT0_vect, 0)
 #endif
 
 #ifdef INT1
-EXT_INT_ISR(INT1_vect, 1);
+EXT_INT_ISR(INT1_vect, 1)
 #endif
 
 #ifdef INT2
-EXT_INT_ISR(INT2_vect, 2);
+EXT_INT_ISR(INT2_vect, 2)
 #endif
 
 #ifdef INT3
-EXT_INT_ISR(INT3_vect, 3);
+EXT_INT_ISR(INT3_vect, 3)
 #endif
 
 #ifdef INT4
-EXT_INT_ISR(INT4_vect, 4);
+EXT_INT_ISR(INT4_vect, 4)
 #endif
 
 #ifdef INT5
-EXT_INT_ISR(INT5_vect, 5);
+EXT_INT_ISR(INT5_vect, 5)
 #endif
 
 #ifdef INT6
 #  ifdef __AVR_ATmega32U4__
-EXT_INT_ISR(INT6_vect, 4);
+EXT_INT_ISR(INT6_vect, 4)
 #  else
-EXT_INT_ISR(INT6_vect, 6);
+EXT_INT_ISR(INT6_vect, 6)
 #  endif
 #endif
 
 #ifdef INT7
-EXT_INT_ISR(INT7_vect, 7);
+EXT_INT_ISR(INT7_vect, 7)
 #endif
 
 #if defined(HAL_EXT_INT_USE_PCMSK_ISR) && defined(HAL_HAS_PIN_CHANGE_INTERRUPT)
@@ -256,7 +256,7 @@ static volatile uint8_t *pin_change_mask_register(uint8_t group)
 
 void hal_attach_pin_change_interrupt(pcint_pin_t pcint, interrupt_callback cb)
 {
-  uint8_t group = pcint / 8;
+  uint8_t group = pcint >> 3;
   volatile uint8_t *mask = pin_change_mask_register(group);
 
   assert(mask != NULL);
@@ -266,14 +266,14 @@ void hal_attach_pin_change_interrupt(pcint_pin_t pcint, interrupt_callback cb)
 
   if (!(PCICR & _BV(group)))
   {
-    hal_clear_pin_change_interrupt_flag(group);
+    // hal_clear_pin_change_interrupt_flag(group);
     PCICR |= _BV(group);
   }
 }
 
 void hal_detach_pin_change_interrupt(pcint_pin_t pcint)
 {
-  uint8_t group = pcint / 8;
+  uint8_t group = pcint >> 3;
   volatile uint8_t *mask = pin_change_mask_register(group);
 
   assert(mask != NULL);

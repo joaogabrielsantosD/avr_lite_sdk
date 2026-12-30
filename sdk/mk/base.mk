@@ -53,8 +53,21 @@ endif
 SRCS := $(sort $(HAL_SRCS) $(LIB_SRCS) $(TP_SRCS) $(APP_SRCS))
 
 obj_of = $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(basename $1)))
-OBJS    := $(call obj_of,$(SRCS))
-TP_OBJS := $(call obj_of,$(TP_SRCS))
+HAL_OBJS     := $(call obj_of,$(HAL_SRCS))
+NON_HAL_OBJS := $(call obj_of,$(sort $(LIB_SRCS) $(TP_SRCS) $(APP_SRCS)))
+OBJS         := $(sort $(HAL_OBJS) $(NON_HAL_OBJS))
+TP_OBJS      := $(call obj_of,$(TP_SRCS))
+HAL_LIB      := $(BUILD_DIR)/libhal.a
+
+# Keep hal_xmem.o directly linked when auto-init (.init3/.init5) is enabled,
+# because constructors placed in an archive are not pulled without a symbol reference.
+ifneq (,$(findstring -DHAL_XMEM_AUTO_INIT,$(SDKCONFIG_DEFINES) $(EXTRA_DEFINES)))
+HAL_AUTO_INIT_OBJS := $(filter %/hal_xmem.o,$(HAL_OBJS))
+HAL_ARCH_OBJS      := $(filter-out %/hal_xmem.o,$(HAL_OBJS))
+else
+HAL_AUTO_INIT_OBJS :=
+HAL_ARCH_OBJS      := $(HAL_OBJS)
+endif
 
 INC_DIRS := sdk/include sdk/boards src \
             $(wildcard lib/*/include) \
@@ -66,12 +79,19 @@ WARN := -Wall -Wstrict-prototypes
 # third-party code: keep the output clean
 $(TP_OBJS): WARN := -w
 
+NDEBUG ?= 1
+
 CFLAGS = -mmcu=$(MCU) -DF_CPU=$(F_CPU)UL $(BOARD_DEFS) $(SDKCONFIG_DEFINES) $(EXTRA_DEFINES) \
          -Os -g $(WARN)                                                                       \
          -ffunction-sections -fdata-sections                                                  \
+         -fno-tree-switch-conversion                                                          \
          -fpack-struct -fshort-enums                                                          \
          -funsigned-bitfields -funsigned-char                                                 \
          $(addprefix -I,$(INC_DIRS)) $(EXTRA_CFLAGS)
+
+ifeq ($(NDEBUG),1)
+CFLAGS += -DNDEBUG
+endif
 
 ASMFLAGS = -mmcu=$(MCU) -DF_CPU=$(F_CPU)UL $(BOARD_DEFS) $(SDKCONFIG_DEFINES) $(EXTRA_DEFINES) \
            -g -x assembler-with-cpp                                                            \
@@ -145,9 +165,14 @@ help:
 	@echo "make clean        deletes $(BUILD_DIR)/"
 
 # ------------------------------------------------------------------ rules
-$(ELF): $(OBJS)
+$(HAL_LIB): $(HAL_ARCH_OBJS)
 	@mkdir -p $(@D)
-	avr-gcc $(LDFLAGS) -o $@ $(OBJS)
+	rm -f $@
+	avr-ar rcs $@ $(HAL_ARCH_OBJS)
+
+$(ELF): $(NON_HAL_OBJS) $(HAL_AUTO_INIT_OBJS) $(HAL_LIB)
+	@mkdir -p $(@D)
+	avr-gcc $(LDFLAGS) -o $@ $(NON_HAL_OBJS) $(HAL_AUTO_INIT_OBJS) $(HAL_LIB)
 
 $(BUILD_DIR)/%.o: %.c
 	@mkdir -p $(@D)
