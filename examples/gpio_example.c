@@ -3,6 +3,7 @@
 #include <stdlib.h>
 
 #include <hal/gpio/hal_gpio.h>
+#include <hal/gpio/hal_gpio_pins.h>
 #include <hal/gpio/hal_interrupts.h>
 #include <hal/hal_sdk.h>
 
@@ -19,7 +20,7 @@
 #define USE_EXTERNAL_PULLUPS 0
 #define SERIAL_BAUDRATE      9600UL
 
-const hal_gpio_t LED = GPIO(B, 5);  // PB5
+const hal_gpio_t LED = GPIO_PB5;  // PB5
 
 #define INT0_1_BIT GPIO_MASK(D, _BV(2) | _BV(3))  // PD2 && PD3
 
