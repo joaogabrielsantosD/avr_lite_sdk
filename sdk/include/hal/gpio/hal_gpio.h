@@ -2,6 +2,7 @@
 #define HAL_GPIO_H
 
 #include "hal/chip.h"
+#include <avr/interrupt.h>
 #include <stdint.h>
 
 #if defined(MCUCR) && defined(PUD)
