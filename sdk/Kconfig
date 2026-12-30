@@ -1,0 +1,7 @@
+menu "HAL Configuration"
+
+source "sdk/src/eeprom/Kconfig"
+source "sdk/src/gpio/Kconfig"
+source "sdk/src/xmem/Kconfig"
+
+endmenu

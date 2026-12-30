@@ -1,0 +1,19 @@
+menu "External Interrupts"
+
+config HAL_EXT_INT_USE_PCMSK_ISR
+    bool "Use PCMSK ISR for external interrupts"
+    default n
+    help
+      Enables pin-change interrupt mask (PCMSK) ISR handling for external
+      interrupts.
+
+config HAL_EXT_INT_USE_FLAGS
+    bool "Enable external interrupt flag access"
+    default n
+    help
+      Provides functions to read and clear the external interrupt flags
+      (EIFR or GIFR, depending on the device). Useful for polling an INTx
+      pin or discarding a pending event before enabling its interrupt.
+      Does not cover pin-change interrupt flags.
+
+endmenu

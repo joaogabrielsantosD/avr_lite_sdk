@@ -1,0 +1,10 @@
+menu "EEPROM"
+
+config HAL_EEPROM_USE_CALLBACK
+    bool "Enable EEPROM write-done callback"
+    default n
+    help
+      Enables hal_eeprom_attach_callback() and hal_eeprom_detach_callback()
+      to receive a notification when an EEPROM write operation finishes.
+
+endmenu
