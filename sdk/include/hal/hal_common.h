@@ -27,6 +27,10 @@
     } while (0)
 #endif
 
+#ifndef BIT
+#  define BIT(b) _BV(b)
+#endif
+
 #ifdef HAL_HAS_WDT
 #  define system_reset() hal_system_reset()
 #else
