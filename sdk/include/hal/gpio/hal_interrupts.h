@@ -1,20 +1,8 @@
-#ifndef HAL_INTERRUPTS
-#define HAL_INTERRUPTS
+#ifndef HAL_INTERRUPTS_H
+#define HAL_INTERRUPTS_H
 
 #include "hal/chip.h"
 #include <stdint.h>
-
-#if defined(MCUCR) && defined(PUD)
-#  define DISABLE_ALL_PULL_UPs (MCUCR |= _BV(PUD))
-#else
-#  define DISABLE_ALL_PULL_UPs ((void) 0)
-#endif
-
-#if defined(MCUCR) && defined(PUD)
-#  define ENABLE_PULL_UPs (MCUCR &= ~_BV(PUD))
-#else
-#  define ENABLE_PULL_UPs ((void) 0)
-#endif
 
 typedef enum
 {
@@ -232,4 +220,4 @@ void hal_detach_pin_change_interrupt(pcint_pin_t pcint);
 #  endif
 #endif
 
-#endif /* HAL_INTERRUPTS */
+#endif /* HAL_INTERRUPTS_H */

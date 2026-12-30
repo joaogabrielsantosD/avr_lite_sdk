@@ -1,7 +1,7 @@
 #include <assert.h>
 #include <avr/interrupt.h>
 
-#include "hal/interrupts/hal_interrupts.h"
+#include "hal/gpio/hal_interrupts.h"
 
 #if !defined(EICRA) || !defined(EIMSK)
 #  error "error about External Interrupt registers. Unknown chip"
