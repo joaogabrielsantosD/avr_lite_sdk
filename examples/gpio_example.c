@@ -2,8 +2,9 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+#include <hal/gpio/hal_gpio.h>
+#include <hal/gpio/hal_interrupts.h>
 #include <hal/hal_sdk.h>
-#include <hal/interrupts/hal_interrupts.h>
 
 /*
  * Arduino Uno R3 (ATmega328P) pin mapping:
@@ -18,25 +19,14 @@
 #define USE_EXTERNAL_PULLUPS 0
 #define SERIAL_BAUDRATE      9600UL
 
-#define LED_DDR  DDRB
-#define LED_PORT PORTB
-#define LED_BIT  PB5
+const hal_gpio_t LED = GPIO(B, 5);  // PB5
 
-#define INT0_DDR  DDRD
-#define INT0_PORT PORTD
-#define INT0_BIT  PD2
-
-#define INT1_DDR  DDRD
-#define INT1_PORT PORTD
-#define INT1_BIT  PD3
+#define INT0_1_BIT GPIO_MASK(D, _BV(2) | _BV(3))  // PD2 && PD3
 
 #ifdef HAL_HAS_PIN_CHANGE_INTERRUPT
-#  define PCINT_BTN_DDR  DDRB
-#  define PCINT_BTN_PORT PORTB
-#  define PCINT_BTN_PIN  PINB
-#  define PCINT_BTN_BIT  PB0
-#  define PCINT_BTN_SRC  HAL_PCINT0
-#  define PCINT_BTN_GRP  INTERRUPT_GROUP_0
+#  define PCINT_BTN_BIT GPIO(B, 0)  // PB0
+#  define PCINT_BTN_SRC HAL_PCINT0
+#  define PCINT_BTN_GRP INTERRUPT_GROUP_0
 #endif
 
 static volatile uint8_t int0_event = 0;
@@ -118,23 +108,21 @@ static void on_pcint0_button(void)
 static void gpio_setup(void)
 {
   /* Onboard LED (D13 / PB5) as output, initially OFF */
-  LED_DDR |= _BV(LED_BIT);
-  LED_PORT &= ~_BV(LED_BIT);
+  hal_gpio_set_mode(LED, HAL_GPIO_OUTPUT_LOW);
 
-  /* INT0 (D2 / PD2) and INT1 (D3 / PD3) as inputs */
-  INT0_DDR &= ~_BV(INT0_BIT);
-  INT1_DDR &= ~_BV(INT1_BIT);
-
+/* INT0 (D2 / PD2) and INT1 (D3 / PD3) as inputs */
 #if !USE_EXTERNAL_PULLUPS
-  INT0_PORT |= _BV(INT0_BIT);
-  INT1_PORT |= _BV(INT1_BIT);
+  hal_gpio_set_mode(INT0_1_BIT, HAL_GPIO_INPUT_PULLUP);
+#else
+  hal_gpio_set_mode(INT0_1_BIT, HAL_GPIO_INPUT);
 #endif
 
 #ifdef HAL_HAS_PIN_CHANGE_INTERRUPT
   /* PCINT0 (D8 / PB0) as input */
-  PCINT_BTN_DDR &= ~_BV(PCINT_BTN_BIT);
 #  if !USE_EXTERNAL_PULLUPS
-  PCINT_BTN_PORT |= _BV(PCINT_BTN_BIT);
+  hal_gpio_set_mode(PCINT_BTN_BIT, HAL_GPIO_INPUT_PULLUP);
+#  else
+  hal_gpio_set_mode(PCINT_BTN_BIT, HAL_GPIO_INPUT);
 #  endif
 #endif
 }
@@ -164,7 +152,7 @@ static void interrupts_setup(void)
 static void handle_int0_event(void)
 {
   int0_count++;
-  LED_PORT ^= _BV(LED_BIT);
+  hal_gpio_toggle(LED);
 
   serial_print("[INT0/D2] LED toggled | count=");
   serial_print_num(int0_count);
@@ -196,7 +184,7 @@ static void handle_int1_event(void)
 #ifdef HAL_HAS_PIN_CHANGE_INTERRUPT
 static void handle_pcint0_event(void)
 {
-  uint8_t state = (PCINT_BTN_PIN & _BV(PCINT_BTN_BIT)) ? 1U : 0U;
+  uint8_t state = hal_gpio_read(PCINT_BTN_BIT);
   pcint0_count++;
 
   serial_print("[PCINT0/D8] pin=");

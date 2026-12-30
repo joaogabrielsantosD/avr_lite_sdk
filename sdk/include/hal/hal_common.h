@@ -3,6 +3,7 @@
 
 #include "chip.h"
 
+#include <util/atomic.h>
 #include <util/delay.h>
 
 #include "hal/wdt/hal_wdt.h"
@@ -12,6 +13,17 @@
     do                         \
     {                          \
       __asm__ volatile("nop"); \
+    } while (0)
+#endif
+
+#ifndef ATOMIC
+#  define ATOMIC(...)                   \
+    do                                  \
+    {                                   \
+      ATOMIC_BLOCK(ATOMIC_RESTORESTATE) \
+      {                                 \
+        __VA_ARGS__;                    \
+      }                                 \
     } while (0)
 #endif
 
