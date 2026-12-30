@@ -4,7 +4,7 @@
 #include <avr/io.h>
 #include <stdint.h>
 
-#ifdef HAL_EEPROM_USE_CALLBACK
+#ifdef CONFIG_HAL_EEPROM_USE_CALLBACK
 /**
  * @brief Callback type invoked by the EEPROM HAL (e.g., on operation completion).
  */

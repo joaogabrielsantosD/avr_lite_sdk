@@ -27,7 +27,7 @@ const hal_gpio_t LED = GPIO_PB5;  // PB5
 #ifdef HAL_HAS_PIN_CHANGE_INTERRUPT
 #  define PCINT_BTN_BIT GPIO(B, 0)  // PB0
 #  define PCINT_BTN_SRC HAL_PCINT0
-#  define PCINT_BTN_GRP INTERRUPT_GROUP_0
+#  define PCINT_BTN_GRP HAL_PCINT_GROUP_0
 #endif
 
 static volatile uint8_t int0_event = 0;

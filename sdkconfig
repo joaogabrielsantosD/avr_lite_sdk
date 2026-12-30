@@ -8,6 +8,7 @@
 
 # External Interrupts
 # CONFIG_HAL_EXT_INT_USE_PCMSK_ISR is not set
+# CONFIG_HAL_EXT_INT_USE_FLAGS is not set
 
 # External Memory (XMEM)
 # CONFIG_HAL_XMEM_AUTO_INIT is not set

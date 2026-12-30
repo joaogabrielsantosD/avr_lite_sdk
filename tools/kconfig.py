@@ -693,24 +693,26 @@ def _is_emitted_define(sym, values, forced):
 
 
 def _format_c_flag(sym, val):
+    name = f"CONFIG_{sym.name}"
     if sym.kind == "bool":
-        return f"-D{sym.name}"
+        return f"-D{name}"
     if sym.kind == "string":
         escaped = _escape_str(str(val))
-        return f'-D{sym.name}=\\"{escaped}\\"'
+        return f'-D{name}=\\"{escaped}\\"'
     if sym.kind == "hex":
-        return f"-D{sym.name}={hex(int(val))}"
-    return f"-D{sym.name}={int(val)}"
+        return f"-D{name}={hex(int(val))}"
+    return f"-D{name}={int(val)}"
 
 
 def _format_macro_name(sym, val):
+    name = f"CONFIG_{sym.name}"
     if sym.kind == "bool":
-        return sym.name
+        return name
     if sym.kind == "string":
-        return f'{sym.name}="{_escape_str(str(val))}"'
+        return f'{name}="{_escape_str(str(val))}"'
     if sym.kind == "hex":
-        return f"{sym.name}={hex(int(val))}"
-    return f"{sym.name}={int(val)}"
+        return f"{name}={hex(int(val))}"
+    return f"{name}={int(val)}"
 
 
 def active_flags(tree, values, forced=None):
@@ -732,7 +734,7 @@ def active_macros(tree, values, forced=None):
         if not is_visible(sym, values):
             continue
         val = values.get(sym.name, zero_default(sym))
-        if sym.name in forced or _is_emitted_define(sym, values, forced):
+        if _is_emitted_define(sym, values, forced):
             macros.append(_format_macro_name(sym, val))
             seen.add(sym.name)
     for name, val in forced.items():

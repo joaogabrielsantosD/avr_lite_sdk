@@ -7,35 +7,35 @@
 typedef enum
 {
 #ifdef INT0
-  EXT_INT0 = INT0,
+  EXT_INT0 = 0,
 #endif
 
 #ifdef INT1
-  EXT_INT1 = INT1,
+  EXT_INT1 = 1,
 #endif
 
 #ifdef INT2
-  EXT_INT2 = INT2,
+  EXT_INT2 = 2,
 #endif
 
 #ifdef INT3
-  EXT_INT3 = INT3,
+  EXT_INT3 = 3,
 #endif
 
 #ifdef INT4
-  EXT_INT4 = INT4,
+  EXT_INT4 = 4,
 #endif
 
 #ifdef INT5
-  EXT_INT5 = INT5,
+  EXT_INT5 = 5,
 #endif
 
 #ifdef INT6
-  EXT_INT6 = INT6,
+  EXT_INT6 = 6,
 #endif
 
 #ifdef INT7
-  EXT_INT7 = INT7,
+  EXT_INT7 = 7,
 #endif
 
   EXT_INT_NONE = 0xFF
@@ -54,13 +54,45 @@ typedef void (*interrupt_callback)(void);
 void hal_attach_interrupt(ext_int_pin_t pin, ext_int_mode_t mode, interrupt_callback cb);
 void hal_detach_interrupt(ext_int_pin_t pin);
 
-#ifdef EIFR
-#  define hal_get_external_interrupt_flag(ext_pin)   ((EIFR & _BV((ext_int_pin_t) (ext_pin))))
-#  define hal_clear_external_interrupt_flag(ext_pin) ((EIFR = _BV((ext_int_pin_t) (ext_pin))))
+#ifdef CONFIG_HAL_EXT_INT_USE_FLAGS
+uint8_t hal_get_external_interrupt_flag(ext_int_pin_t pin);
+void hal_clear_external_interrupt_flag(ext_int_pin_t pin);
+#else
+#  define hal_get_external_interrupt_flag(ext_pin)   ((void) (ext_pin), 0)
+#  define hal_clear_external_interrupt_flag(ext_pin) ((void) (ext_pin))
 #endif
 
-#ifdef HAL_EXT_INT_USE_PCMSK_ISR
-#  if defined(PCICR) && defined(PCIFR) && defined(PCMSK0)
+#ifdef CONFIG_HAL_EXT_INT_USE_PCMSK_ISR
+
+#  if !defined(PCMSK0) && defined(PCMSK)
+#    define PCMSK0 PCMSK
+#  endif
+#  if !defined(PCIE0) && defined(PCIE)
+#    define PCIE0 PCIE
+#  endif
+#  if !defined(PCIF0) && defined(PCIF)
+#    define PCIF0 PCIF
+#  endif
+
+#  if defined(PCICR)
+#    define HAL_PCINT_CTRL_REG PCICR
+#  elif defined(GIMSK)
+#    define HAL_PCINT_CTRL_REG GIMSK
+#  elif defined(GICR)
+#    define HAL_PCINT_CTRL_REG GICR
+#  elif defined(EIMSK)
+#    define HAL_PCINT_CTRL_REG EIMSK
+#  endif
+
+#  if defined(PCIFR)
+#    define HAL_PCINT_FLAG_REG PCIFR
+#  elif defined(GIFR)
+#    define HAL_PCINT_FLAG_REG GIFR
+#  elif defined(EIFR)
+#    define HAL_PCINT_FLAG_REG EIFR
+#  endif
+
+#  if defined(PCMSK0) && defined(PCIE0) && defined(HAL_PCINT_CTRL_REG)
 #    define HAL_HAS_PIN_CHANGE_INTERRUPT
 
 typedef enum
@@ -196,28 +228,37 @@ typedef enum
   HAL_PCINT_NONE = 0xFF
 } pcint_pin_t;
 
+typedef enum
+{
+  HAL_PCINT_GROUP_0 = 0,
+
+#    ifdef PCMSK1
+  HAL_PCINT_GROUP_1 = 1,
+#    endif
+
+#    ifdef PCMSK2
+  HAL_PCINT_GROUP_2 = 2,
+#    endif
+
+#    ifdef PCMSK3
+  HAL_PCINT_GROUP_3 = 3,
+#    endif
+
+  HAL_PCINT_GROUP_NONE = 0xFF
+} pcint_group_t;
+
 void hal_attach_pin_change_interrupt(pcint_pin_t pcint, interrupt_callback cb);
 void hal_detach_pin_change_interrupt(pcint_pin_t pcint);
 
-#    ifdef PCIF0
-#      define INTERRUPT_GROUP_0 PCIF0
+#    ifdef CONFIG_HAL_EXT_INT_USE_FLAGS
+uint8_t hal_get_pin_change_interrupt_flag(pcint_group_t group);
+void hal_clear_pin_change_interrupt_flag(pcint_group_t group);
+#    else
+#      define hal_get_pin_change_interrupt_flag(group)   ((void) (group), 0)
+#      define hal_clear_pin_change_interrupt_flag(group) ((void) (group))
 #    endif
 
-#    ifdef PCIF1
-#      define INTERRUPT_GROUP_1 PCIF1
-#    endif
+#  endif /* PCMSK0 && PCIE0 */
+#endif   /* CONFIG_HAL_EXT_INT_USE_PCMSK_ISR */
 
-#    ifdef PCIF2
-#      define INTERRUPT_GROUP_2 PCIF2
-#    endif
-
-#    ifdef PCIF3
-#      define INTERRUPT_GROUP_3 PCIF3
-#    endif
-
-#    define hal_get_pin_change_interrupt_flag(group)   (PCIFR & _BV(group))
-#    define hal_clear_pin_change_interrupt_flag(group) (PCIFR = _BV(group))
-#  endif
-#endif
-
-#endif /* HAL_INTERRUPTS_H */
+#endif /* HAL_EXT_INT_H */

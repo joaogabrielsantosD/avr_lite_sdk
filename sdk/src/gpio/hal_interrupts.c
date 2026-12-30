@@ -3,8 +3,25 @@
 
 #include "hal/gpio/hal_interrupts.h"
 
-#if !defined(EICRA) || !defined(EIMSK)
-#  error "error about External Interrupt registers. Unknown chip"
+#if defined(EICRA)
+#  define CONTROL_REGA EICRA
+#  if defined(EICRB)
+#    define CONTROL_REGB EICRB
+#  endif
+#elif defined(MCUCR)
+#  define CONTROL_REGA MCUCR
+#else
+#  error "Unknown control external interrupt register"
+#endif
+
+#if defined(EIMSK)
+#  define ENABLE_REG EIMSK
+#elif defined(GICR)
+#  define ENABLE_REG GICR
+#elif defined(GIMSK)
+#  define ENABLE_REG GIMSK
+#else
+#  error "Unknown enable external interrupt register"
 #endif
 
 #if defined(ISC71) && defined(ISC70)
@@ -50,8 +67,8 @@ void hal_attach_interrupt(ext_int_pin_t pin, ext_int_mode_t mode, interrupt_call
 #ifdef INT0
     case EXT_INT0:
     {
-      EICRA = (EICRA & ~(_BV(ISC01) | _BV(ISC00))) | (mode << ISC00);
-      EIMSK |= _BV(INT0);
+      CONTROL_REGA = (CONTROL_REGA & ~(_BV(ISC01) | _BV(ISC00))) | (mode << ISC00);
+      ENABLE_REG |= _BV(INT0);
       break;
     }
 #endif
@@ -59,8 +76,8 @@ void hal_attach_interrupt(ext_int_pin_t pin, ext_int_mode_t mode, interrupt_call
 #ifdef INT1
     case EXT_INT1:
     {
-      EICRA = (EICRA & ~(_BV(ISC11) | _BV(ISC10))) | (mode << ISC10);
-      EIMSK |= _BV(INT1);
+      CONTROL_REGA = (CONTROL_REGA & ~(_BV(ISC11) | _BV(ISC10))) | (mode << ISC10);
+      ENABLE_REG |= _BV(INT1);
       break;
     }
 #endif
@@ -68,8 +85,8 @@ void hal_attach_interrupt(ext_int_pin_t pin, ext_int_mode_t mode, interrupt_call
 #ifdef INT2
     case EXT_INT2:
     {
-      EICRA = (EICRA & ~(_BV(ISC21) | _BV(ISC20))) | (mode << ISC20);
-      EIMSK |= _BV(INT2);
+      CONTROL_REGA = (CONTROL_REGA & ~(_BV(ISC21) | _BV(ISC20))) | (mode << ISC20);
+      ENABLE_REG |= _BV(INT2);
       break;
     }
 #endif
@@ -77,8 +94,8 @@ void hal_attach_interrupt(ext_int_pin_t pin, ext_int_mode_t mode, interrupt_call
 #ifdef INT3
     case EXT_INT3:
     {
-      EICRA = (EICRA & ~(_BV(ISC31) | _BV(ISC30))) | (mode << ISC30);
-      EIMSK |= _BV(INT3);
+      CONTROL_REGA = (CONTROL_REGA & ~(_BV(ISC31) | _BV(ISC30))) | (mode << ISC30);
+      ENABLE_REG |= _BV(INT3);
       break;
     }
 #endif
@@ -86,8 +103,8 @@ void hal_attach_interrupt(ext_int_pin_t pin, ext_int_mode_t mode, interrupt_call
 #ifdef INT4
     case EXT_INT4:
     {
-      EICRB = (EICRB & ~(_BV(ISC41) | _BV(ISC40))) | (mode << ISC40);
-      EIMSK |= _BV(INT4);
+      CONTROL_REGB = (CONTROL_REGB & ~(_BV(ISC41) | _BV(ISC40))) | (mode << ISC40);
+      ENABLE_REG |= _BV(INT4);
       break;
     }
 #endif
@@ -95,8 +112,8 @@ void hal_attach_interrupt(ext_int_pin_t pin, ext_int_mode_t mode, interrupt_call
 #ifdef INT5
     case EXT_INT5:
     {
-      EICRB = (EICRB & ~(_BV(ISC51) | _BV(ISC50))) | (mode << ISC50);
-      EIMSK |= _BV(INT5);
+      CONTROL_REGB = (CONTROL_REGB & ~(_BV(ISC51) | _BV(ISC50))) | (mode << ISC50);
+      ENABLE_REG |= _BV(INT5);
       break;
     }
 #endif
@@ -104,8 +121,8 @@ void hal_attach_interrupt(ext_int_pin_t pin, ext_int_mode_t mode, interrupt_call
 #ifdef INT6
     case EXT_INT6:
     {
-      EICRB = (EICRB & ~(_BV(ISC61) | _BV(ISC60))) | (mode << ISC60);
-      EIMSK |= _BV(INT6);
+      CONTROL_REGB = (CONTROL_REGB & ~(_BV(ISC61) | _BV(ISC60))) | (mode << ISC60);
+      ENABLE_REG |= _BV(INT6);
       break;
     }
 #endif
@@ -113,8 +130,8 @@ void hal_attach_interrupt(ext_int_pin_t pin, ext_int_mode_t mode, interrupt_call
 #ifdef INT7
     case EXT_INT7:
     {
-      EICRB = (EICRB & ~(_BV(ISC71) | _BV(ISC70))) | (mode << ISC70);
-      EIMSK |= _BV(INT7);
+      CONTROL_REGB = (CONTROL_REGB & ~(_BV(ISC71) | _BV(ISC70))) | (mode << ISC70);
+      ENABLE_REG |= _BV(INT7);
       break;
     }
 #endif
@@ -141,35 +158,35 @@ void hal_detach_interrupt(ext_int_pin_t pin)
   switch (pin)
   {
 #ifdef INT0
-    case EXT_INT0: EIMSK &= ~_BV(INT0); break;
+    case EXT_INT0: ENABLE_REG &= ~_BV(INT0); break;
 #endif
 
 #ifdef INT1
-    case EXT_INT1: EIMSK &= ~_BV(INT1); break;
+    case EXT_INT1: ENABLE_REG &= ~_BV(INT1); break;
 #endif
 
 #ifdef INT2
-    case EXT_INT2: EIMSK &= ~_BV(INT2); break;
+    case EXT_INT2: ENABLE_REG &= ~_BV(INT2); break;
 #endif
 
 #ifdef INT3
-    case EXT_INT3: EIMSK &= ~_BV(INT3); break;
+    case EXT_INT3: ENABLE_REG &= ~_BV(INT3); break;
 #endif
 
 #ifdef INT4
-    case EXT_INT4: EIMSK &= ~_BV(INT4); break;
+    case EXT_INT4: ENABLE_REG &= ~_BV(INT4); break;
 #endif
 
 #ifdef INT5
-    case EXT_INT5: EIMSK &= ~_BV(INT5); break;
+    case EXT_INT5: ENABLE_REG &= ~_BV(INT5); break;
 #endif
 
 #ifdef INT6
-    case EXT_INT6: EIMSK &= ~_BV(INT6); break;
+    case EXT_INT6: ENABLE_REG &= ~_BV(INT6); break;
 #endif
 
 #ifdef INT7
-    case EXT_INT7: EIMSK &= ~_BV(INT7); break;
+    case EXT_INT7: ENABLE_REG &= ~_BV(INT7); break;
 #endif
 
     case EXT_INT_NONE:
@@ -222,7 +239,67 @@ EXT_INT_ISR(INT6_vect, 6)
 EXT_INT_ISR(INT7_vect, 7)
 #endif
 
-#if defined(HAL_EXT_INT_USE_PCMSK_ISR) && defined(HAL_HAS_PIN_CHANGE_INTERRUPT)
+#ifdef CONFIG_HAL_EXT_INT_USE_FLAGS
+
+#  if defined(EIFR)
+#    define HAL_EXT_INT_FLAG_REG EIFR
+#  elif defined(GIFR)
+#    define HAL_EXT_INT_FLAG_REG GIFR
+#  endif
+
+static inline uint8_t hal_ext_int_flag_mask(ext_int_pin_t pin)
+{
+  switch (pin)
+  {
+#  ifdef INTF0
+    case EXT_INT0: return _BV(INTF0);
+#  endif
+
+#  ifdef INTF1
+    case EXT_INT1: return _BV(INTF1);
+#  endif
+
+#  ifdef INTF2
+    case EXT_INT2: return _BV(INTF2);
+#  endif
+
+#  ifdef INTF3
+    case EXT_INT3: return _BV(INTF3);
+#  endif
+
+#  ifdef INTF4
+    case EXT_INT4: return _BV(INTF4);
+#  endif
+
+#  ifdef INTF5
+    case EXT_INT5: return _BV(INTF5);
+#  endif
+
+#  ifdef INTF6
+    case EXT_INT6: return _BV(INTF6);
+#  endif
+
+#  ifdef INTF7
+    case EXT_INT7: return _BV(INTF7);
+#  endif
+
+    default: return 0;
+  }
+}
+
+uint8_t hal_get_external_interrupt_flag(ext_int_pin_t pin)
+{
+  return HAL_EXT_INT_FLAG_REG & hal_ext_int_flag_mask(pin);
+}
+
+void hal_clear_external_interrupt_flag(ext_int_pin_t pin)
+{
+  HAL_EXT_INT_FLAG_REG = hal_ext_int_flag_mask(pin);
+}
+
+#endif
+
+#if defined(CONFIG_HAL_EXT_INT_USE_PCMSK_ISR) && defined(HAL_HAS_PIN_CHANGE_INTERRUPT)
 
 #  if defined(PCMSK3)
 #    define PIN_CHANGE_GROUP_COUNT 4
@@ -236,55 +313,156 @@ EXT_INT_ISR(INT7_vect, 7)
 
 static volatile interrupt_callback pc_isr_func[PIN_CHANGE_GROUP_COUNT];
 
+static uint8_t pin_change_group(uint8_t pcint)
+{
+#  if defined(__AVR_ATtiny2313A__) || defined(__AVR_ATtiny4313__)
+  if (pcint < 8)
+  {
+    return 0;
+  }
+
+  if (pcint < 11)
+  {
+    return 1;
+  }
+
+  return (pcint < 18) ? 2 : 0xFF;
+#  else
+  return pcint >> 3;
+#  endif
+}
+
+static uint8_t pin_change_bit(uint8_t pcint)
+{
+#  if defined(__AVR_ATtiny2313A__) || defined(__AVR_ATtiny4313__)
+  if (pcint >= 11)
+  {
+    return pcint - 11;
+  }
+#  endif
+  return pcint & 0x07;
+}
+
 static volatile uint8_t *pin_change_mask_register(uint8_t group)
 {
   switch (group)
   {
     case 0: return &PCMSK0;
+
 #  ifdef PCMSK1
     case 1: return &PCMSK1;
 #  endif
+
 #  ifdef PCMSK2
     case 2: return &PCMSK2;
 #  endif
+
 #  ifdef PCMSK3
     case 3: return &PCMSK3;
 #  endif
+
     default: return NULL;
   }
 }
 
+static uint8_t pin_change_enable_mask(uint8_t group)
+{
+  switch (group)
+  {
+    case 0: return _BV(PCIE0);
+
+#  ifdef PCIE1
+    case 1: return _BV(PCIE1);
+#  endif
+
+#  ifdef PCIE2
+    case 2: return _BV(PCIE2);
+#  endif
+
+#  ifdef PCIE3
+    case 3: return _BV(PCIE3);
+#  endif
+
+    default: return 0;
+  }
+}
+
+#  ifdef CONFIG_HAL_EXT_INT_USE_FLAGS
+static uint8_t pin_change_flag_mask(pcint_group_t group)
+{
+  switch (group)
+  {
+    case HAL_PCINT_GROUP_0: return _BV(PCIF0);
+
+#    ifdef PCIF1
+    case HAL_PCINT_GROUP_1: return _BV(PCIF1);
+#    endif
+
+#    ifdef PCIF2
+    case HAL_PCINT_GROUP_2: return _BV(PCIF2);
+#    endif
+
+#    ifdef PCIF3
+    case HAL_PCINT_GROUP_3: return _BV(PCIF3);
+#    endif
+
+    default: return 0;
+  }
+}
+
+uint8_t hal_get_pin_change_interrupt_flag(pcint_group_t group)
+{
+  return HAL_PCINT_FLAG_REG & pin_change_flag_mask(group);
+}
+
+void hal_clear_pin_change_interrupt_flag(pcint_group_t group)
+{
+  HAL_PCINT_FLAG_REG = pin_change_flag_mask(group);
+}
+#  endif
+
 void hal_attach_pin_change_interrupt(pcint_pin_t pcint, interrupt_callback cb)
 {
-  uint8_t group = pcint >> 3;
+  uint8_t group = pin_change_group((uint8_t) pcint);
   volatile uint8_t *mask = pin_change_mask_register(group);
 
-  assert(mask != NULL);
+  if (mask == NULL)
+  {
+    return;
+  }
+
+  uint8_t oldsreg = SREG;
+  cli();
 
   pc_isr_func[group] = cb;
-  *mask |= _BV(pcint % 8);
+  *mask |= _BV(pin_change_bit((uint8_t) pcint));
+  HAL_PCINT_CTRL_REG |= pin_change_enable_mask(group);
 
-  if (!(PCICR & _BV(group)))
-  {
-    // hal_clear_pin_change_interrupt_flag(group);
-    PCICR |= _BV(group);
-  }
+  SREG = oldsreg;
 }
 
 void hal_detach_pin_change_interrupt(pcint_pin_t pcint)
 {
-  uint8_t group = pcint >> 3;
+  uint8_t group = pin_change_group((uint8_t) pcint);
   volatile uint8_t *mask = pin_change_mask_register(group);
 
-  assert(mask != NULL);
+  if (mask == NULL)
+  {
+    return;
+  }
 
-  *mask &= ~_BV(pcint % 8);
+  uint8_t oldsreg = SREG;
+  cli();
+
+  *mask &= ~_BV(pin_change_bit((uint8_t) pcint));
 
   if (*mask == 0)
   {
-    PCICR &= ~_BV(group);
+    HAL_PCINT_CTRL_REG &= ~pin_change_enable_mask(group);
     pc_isr_func[group] = NULL;
   }
+
+  SREG = oldsreg;
 }
 
 #  define PIN_CHANGE_ISR(vect, group)   \
@@ -296,7 +474,11 @@ void hal_detach_pin_change_interrupt(pcint_pin_t pcint)
       }                                 \
     }
 
+#  if defined(PCINT0_vect)
 PIN_CHANGE_ISR(PCINT0_vect, 0)
+#  elif defined(PCINT_vect)
+PIN_CHANGE_ISR(PCINT_vect, 0)
+#  endif
 
 #  ifdef PCMSK1
 PIN_CHANGE_ISR(PCINT1_vect, 1)

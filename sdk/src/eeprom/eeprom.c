@@ -6,7 +6,7 @@
 #  include <avr/eeprom.h>
 #  include <avr/interrupt.h>
 
-#  ifdef HAL_EEPROM_USE_CALLBACK
+#  ifdef CONFIG_HAL_EEPROM_USE_CALLBACK
 volatile eeprom_callback hal_eeprom_cb = NULL;
 
 ISR(EE_READY_vect)
@@ -36,7 +36,7 @@ void hal_eeprom_detach_callback(void)
   hal_eeprom_cb = NULL;
   SREG = sreg;
 }
-#  endif /* HAL_EEPROM_USE_CALLBACK */
+#  endif /* CONFIG_HAL_EEPROM_USE_CALLBACK */
 
 uint8_t hal_eeprom_write(const void *data, uint16_t len, uint16_t addr)
 {
