@@ -82,7 +82,7 @@ GPIO_INLINE void hal_gpio_output(hal_gpio_t io, uint8_t initial_value)
   SREG = oldsreg;
 }
 
-typedef enum
+typedef enum __attribute__((packed))
 {
   HAL_GPIO_INPUT,
   HAL_GPIO_INPUT_PULLUP,

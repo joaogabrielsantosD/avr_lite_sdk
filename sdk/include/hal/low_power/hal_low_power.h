@@ -74,7 +74,7 @@
 #include <avr/wdt.h>
 #include <stdint.h>
 
-typedef enum
+typedef enum __attribute__((packed))
 {
 #ifdef SLEEP_MODE_ADC
   LP_MODE_ADC_NOISE_REDUCTION = SLEEP_MODE_ADC,
@@ -100,7 +100,7 @@ typedef enum
 } lp_mode_t;
 
 /* Timed values are only valid when LP_HAS_TIMED_WAKEUP is 1. */
-typedef enum
+typedef enum __attribute__((packed))
 {
 #ifdef HAL_LP_HAS_TIMED_WAKEUP
 #  ifdef WDTO_8S
@@ -124,7 +124,7 @@ typedef enum
   LP_SLEEP_FOREVER = 0xFF
 } lp_period_t;
 
-typedef enum
+typedef enum __attribute__((packed))
 {
   LP_BOD_ON = 0,
   LP_BOD_OFF = 1

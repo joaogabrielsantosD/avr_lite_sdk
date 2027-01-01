@@ -4,7 +4,7 @@
 #include "hal/chip.h"
 #include <stdint.h>
 
-typedef enum
+typedef enum __attribute__((packed))
 {
 #ifdef INT0
   EXT_INT0 = 0,
@@ -41,7 +41,7 @@ typedef enum
   EXT_INT_NONE = 0xFF
 } ext_int_pin_t;
 
-typedef enum
+typedef enum __attribute__((packed))
 {
   EXT_INT_LOW_LEVEL = 0x00,
   EXT_INT_CHANGE = 0x01,
@@ -95,7 +95,7 @@ void hal_clear_external_interrupt_flag(ext_int_pin_t pin);
 #  if defined(PCMSK0) && defined(PCIE0) && defined(HAL_PCINT_CTRL_REG)
 #    define HAL_HAS_PIN_CHANGE_INTERRUPT
 
-typedef enum
+typedef enum __attribute__((packed))
 {
 #    ifdef PCINT0
   HAL_PCINT0 = 0,
@@ -228,7 +228,7 @@ typedef enum
   HAL_PCINT_NONE = 0xFF
 } pcint_pin_t;
 
-typedef enum
+typedef enum __attribute__((packed))
 {
   HAL_PCINT_GROUP_0 = 0,
 

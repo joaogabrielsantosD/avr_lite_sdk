@@ -6,7 +6,7 @@
 #include <avr/wdt.h>
 #include <stdint.h>
 
-typedef enum
+typedef enum __attribute__((packed))
 {
   WDT_TIMEOUT_15MS = WDTO_15MS,
   WDT_TIMEOUT_30MS = WDTO_30MS,
